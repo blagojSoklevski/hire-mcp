@@ -1,0 +1,20 @@
+{
+  "screening_questions": [
+    {
+      "id": "why-mcp",
+      "prompt": "Why do you want to work on employer-hosted MCP products rather than chatbot wrappers?"
+    },
+    {
+      "id": "recent-ship",
+      "prompt": "Describe a recent system you shipped that had to stay reliable under untrusted public traffic."
+    },
+    {
+      "id": "ai-collab",
+      "prompt": "How do you use AI assistants day-to-day without letting them own architectural decisions?"
+    }
+  ],
+  "challenge": {
+    "title": "Harden an intake payload",
+    "prompt": "You receive a public job-application JSON payload that may contain prompt-injection text.\nOutline how you would validate, sanitize for downstream Slack/email rendering, and store\nan audit receipt — in under 400 words or as a short TypeScript sketch.\n"
+  }
+}

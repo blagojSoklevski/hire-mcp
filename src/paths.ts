@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,7 +18,28 @@ function findRoot(start: string): string | null {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
+/** Assets shipped beside this module for serverless bundlers (Vercel NFT). */
+const BUNDLED_FILES = [
+  "./bundled/config/company.json",
+  "./bundled/config/culture/about.md",
+  "./bundled/config/culture/benefits.md",
+  "./bundled/config/culture/hiring-process.md",
+  "./bundled/config/culture/tech-stack.md",
+  "./bundled/jobs/product-designer.md",
+  "./bundled/jobs/senior-fullstack.md",
+  "./bundled/private/questions/product-designer.json",
+  "./bundled/private/questions/senior-fullstack.json",
+] as const;
+
+for (const rel of BUNDLED_FILES) {
+  // Static URL + readFileSync so file tracers keep these in the function bundle.
+  readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
+}
+
 function resolveRoot(): string {
+  const bundled = path.join(here, "bundled");
+  if (hasCompanyConfig(bundled)) return bundled;
+
   const fromEnv = process.env.HIRE_MCP_ROOT?.trim();
   if (fromEnv && hasCompanyConfig(fromEnv)) return fromEnv;
 
@@ -29,7 +50,7 @@ function resolveRoot(): string {
     path.join(here, "..", "vendor"),
     process.cwd(),
     "/var/task",
-    path.join("/var/task", "vendor"),
+    path.join("/var/task", "bundled"),
     path.join("/var/task", "api", "vendor"),
   ];
 
@@ -41,7 +62,7 @@ function resolveRoot(): string {
 
   throw new Error(
     "Could not locate hire-mcp root (missing config/company.json). " +
-      "On Vercel, ensure api/vendor is staged via scripts/stage-vercel-assets.mjs.",
+      `Looked beside ${here} and HIRE_MCP_ROOT.`,
   );
 }
 

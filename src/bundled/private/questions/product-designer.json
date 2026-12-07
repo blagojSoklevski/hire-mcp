@@ -1,0 +1,20 @@
+{
+  "screening_questions": [
+    {
+      "id": "mcp-ux",
+      "prompt": "How would you explain an MCP careers flow to a non-technical hiring manager in one paragraph?"
+    },
+    {
+      "id": "portfolio",
+      "prompt": "Which portfolio piece best shows systems thinking across product + brand, and why?"
+    },
+    {
+      "id": "constraints",
+      "prompt": "Describe a time you designed within strong technical constraints without watering down the experience."
+    }
+  ],
+  "challenge": {
+    "title": "First-visit careers page",
+    "prompt": "Sketch (or describe) a GET / careers landing page for a white-label MCP hiring server.\nIt must help candidates copy Claude Desktop / Cursor config, offer a starter prompt,\nand keep a mailto fallback — without looking like a SaaS dashboard.\n"
+  }
+}

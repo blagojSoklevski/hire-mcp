@@ -1,0 +1,11 @@
+{
+  "name": "Northbeam Studio",
+  "tagline": "A demo company shipping practical agent tooling for small teams",
+  "careersUrl": "https://example.com/careers",
+  "mcpPublicUrl": "http://localhost:8787/mcp",
+  "hiringEmail": "hiring@example.com",
+  "privacyPolicyUrl": "https://example.com/privacy",
+  "retentionDays": 180,
+  "timezone": "UTC",
+  "departments": ["Engineering", "Design", "Product"]
+}
