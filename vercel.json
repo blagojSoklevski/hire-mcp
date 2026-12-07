@@ -3,12 +3,7 @@
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
   "functions": {
     "api/index.ts": {
-      "includeFiles": "{src/bundled/**,api/vendor/**,config/**,jobs/**,private/**}",
-      "memory": 1024,
-      "maxDuration": 30
-    },
-    "src/index.ts": {
-      "includeFiles": "{src/bundled/**,api/vendor/**,config/**,jobs/**,private/**}",
+      "includeFiles": "src/bundled/**",
       "memory": 1024,
       "maxDuration": 30
     }
