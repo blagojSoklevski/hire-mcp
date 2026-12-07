@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>hire-mcp · apply in chat</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #1a1b1e;
+      --panel: #24262b;
+      --ink: #eceef2;
+      --muted: #9aa3b2;
+      --accent: #6ee7b7;
+      --user: #2f3540;
+      --tool: #1f3d34;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(900px 500px at 20% 0%, #2a3340, transparent 55%), var(--bg);
+      color: var(--ink);
+      font-family: "Source Sans 3", system-ui, sans-serif;
+      padding: 28px;
+    }
+    .shell {
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.35);
+    }
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+    .chat { padding: 20px; display: grid; gap: 14px; }
+    .msg {
+      max-width: 92%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      line-height: 1.45;
+      font-size: 15px;
+    }
+    .user { background: var(--user); margin-left: auto; }
+    .assistant { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); }
+    .tool {
+      background: var(--tool);
+      border: 1px solid rgba(110,231,183,0.25);
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 12px;
+      color: #c6f6e2;
+      white-space: pre-wrap;
+    }
+    .label { font-size: 11px; color: var(--muted); margin-bottom: 6px; letter-spacing: 0.04em; text-transform: uppercase; }
+    ul { margin: 8px 0 0; padding-left: 18px; }
+    .ok { color: var(--accent); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="bar"><span class="dot"></span> Cursor · MCP tools: northbeam · hire-mcp</div>
+    <div class="chat">
+      <div class="msg user">List open roles at Northbeam and help me apply for Product Designer.</div>
+      <div class="msg tool"><div class="label">tool · list_open_roles</div>[{ "id": "product-designer", "title": "Product Designer", "location": "Remote" },
+ { "id": "senior-fullstack", "title": "Senior Fullstack Engineer", "location": "Remote (EU-friendly)" }]</div>
+      <div class="msg assistant">Two open roles. Starting an application for <strong>Product Designer</strong>…</div>
+      <div class="msg tool"><div class="label">tool · start_application → provide_applicant_info → get_next_question ×3 → submit_application</div>session_id=sess_…
+receipt_id=app_…
+status=submitted</div>
+      <div class="msg assistant">Done. Your application is in the employer inbox. <span class="ok">Zero LLM cost on their side</span> — you brought the assistant; they hosted deterministic MCP intake.</div>
+    </div>
+  </div>
+</body>
+</html>

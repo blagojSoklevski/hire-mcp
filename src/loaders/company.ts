@@ -1,0 +1,12 @@
+import { readFileSync } from "node:fs";
+import { COMPANY_CONFIG_PATH } from "../paths.js";
+import type { CompanyConfig } from "../types.js";
+
+let cached: CompanyConfig | null = null;
+
+export function loadCompanyConfig(force = false): CompanyConfig {
+  if (cached && !force) return cached;
+  const raw = readFileSync(COMPANY_CONFIG_PATH, "utf8");
+  cached = JSON.parse(raw) as CompanyConfig;
+  return cached;
+}

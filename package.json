@@ -1,0 +1,53 @@
+{
+  "name": "hire-mcp",
+  "version": "0.1.0",
+  "description": "Open-source white-label MCP server for accepting job applications through candidates' AI assistants — zero LLM cost on the employer side.",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "hire-mcp": "./dist/index.js"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "mcp": "tsx src/stdio.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test:apply": "tsx scripts/simulate-apply.ts"
+  },
+  "keywords": [
+    "mcp",
+    "hiring",
+    "careers",
+    "model-context-protocol",
+    "white-label"
+  ],
+  "author": "Blagoj Soklevski",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/blagojSoklevski/hire-mcp.git"
+  },
+  "homepage": "https://github.com/blagojSoklevski/hire-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/blagojSoklevski/hire-mcp/issues"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.19.0",
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/hono": "^2.0.2",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "@upstash/redis": "^1.41.1",
+    "gray-matter": "^4.0.3",
+    "hono": "^4.13.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0"
+  }
+}

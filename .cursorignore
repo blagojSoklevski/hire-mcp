@@ -1,0 +1,2 @@
+# Keep screening questions out of Cursor context so agents cannot dump them from files.
+private/

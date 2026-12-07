@@ -1,0 +1,9 @@
+name = "hire-mcp"
+main = "src/worker.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+MCP_PUBLIC_URL = "https://hire-mcp.example.workers.dev/mcp"
+
+# Bind secrets with: wrangler secret put WEBHOOK_URL
