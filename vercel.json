@@ -1,1 +1,11 @@
-{}
+{
+  "buildCommand": "node scripts/stage-vercel-assets.mjs && npm run build",
+  "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
+  "functions": {
+    "api/index.ts": {
+      "includeFiles": ["api/vendor/**", "config/**", "jobs/**", "private/**"],
+      "memory": 1024,
+      "maxDuration": 30
+    }
+  }
+}

@@ -6,6 +6,7 @@ dist/
 *.log
 .wrangler/
 .vercel/
+api/vendor/
 coverage/
 data/applications.jsonl
 docs/frames/
