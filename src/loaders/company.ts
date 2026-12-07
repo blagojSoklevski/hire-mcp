@@ -11,7 +11,10 @@ export function loadCompanyConfig(force = false): CompanyConfig {
     const raw = readFileSync(COMPANY_CONFIG_PATH, "utf8");
     cached = JSON.parse(raw) as CompanyConfig;
   } catch {
-    cached = { ...embeddedCompany } as CompanyConfig;
+    cached = {
+      ...embeddedCompany,
+      departments: [...embeddedCompany.departments],
+    } as CompanyConfig;
   }
   return cached;
 }
