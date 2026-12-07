@@ -1,10 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import companyJson from "./bundled/config/company.json" with { type: "json" };
-
-// Keep the JSON module in the graph so bundlers always emit it.
-void companyJson;
 
 function hasCompanyConfig(dir: string): boolean {
   return existsSync(path.join(dir, "config", "company.json"));
@@ -22,36 +18,12 @@ function findRoot(start: string): string | null {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-/** Assets shipped beside this module for serverless bundlers (Vercel NFT). */
-const BUNDLED_FILES = [
-  "./bundled/config/company.json",
-  "./bundled/config/culture/about.md",
-  "./bundled/config/culture/benefits.md",
-  "./bundled/config/culture/hiring-process.md",
-  "./bundled/config/culture/tech-stack.md",
-  "./bundled/jobs/product-designer.md",
-  "./bundled/jobs/senior-fullstack.md",
-  "./bundled/screening/questions/product-designer.json",
-  "./bundled/screening/questions/senior-fullstack.json",
-] as const;
-
-for (const rel of BUNDLED_FILES) {
-  try {
-    // Static URL + readFileSync so file tracers keep these in the function bundle.
-    readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
-  } catch {
-    // Missing at runtime until NFT/includeFiles catch up; resolveRoot still tries.
-  }
-}
-
 function resolveRoot(): string {
-  const bundled = path.join(here, "bundled");
-  if (hasCompanyConfig(bundled)) return bundled;
-
   const fromEnv = process.env.HIRE_MCP_ROOT?.trim();
   if (fromEnv && hasCompanyConfig(fromEnv)) return fromEnv;
 
   const candidates = [
+    path.join(here, "bundled"),
     here,
     path.join(here, ".."),
     path.join(here, "vendor"),
@@ -68,13 +40,11 @@ function resolveRoot(): string {
     if (walked) return walked;
   }
 
-  throw new Error(
-    "Could not locate hire-mcp root (missing config/company.json). " +
-      `Looked beside ${here} and HIRE_MCP_ROOT.`,
-  );
+  // Serverless fallback: loaders use src/embedded-content.ts when files are absent.
+  return path.join(here, "bundled");
 }
 
-/** Root containing config/ and jobs/ (repo root locally, src/bundled on Vercel). */
+/** Root containing config/ and jobs/ (repo root locally; may be virtual on Vercel). */
 export const ROOT_DIR = resolveRoot();
 
 export const CONFIG_DIR = path.join(ROOT_DIR, "config");

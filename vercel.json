@@ -1,9 +1,8 @@
 {
-  "buildCommand": "node scripts/stage-vercel-assets.mjs && npm run build",
+  "buildCommand": "node scripts/generate-embedded-content.mjs && npm run build",
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
   "functions": {
     "api/index.ts": {
-      "includeFiles": "src/bundled/**",
       "memory": 1024,
       "maxDuration": 30
     }

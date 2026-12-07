@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
+import { embeddedJobs, embeddedQuestions } from "../embedded-content.js";
 import { JOBS_DIR, PRIVATE_QUESTIONS_DIR } from "../paths.js";
 import type { JobRole, ScreeningQuestion, RoleChallenge } from "../types.js";
 
@@ -25,82 +26,107 @@ function asChallenge(value: unknown): RoleChallenge | undefined {
   return { title: c.title, prompt: c.prompt };
 }
 
-/** Screening content lives in private/questions/<role_id>.json so public job files stay clean. */
 function loadPrivateAssessment(roleId: string): {
   screening_questions: ScreeningQuestion[];
   challenge?: RoleChallenge;
 } {
   const file = path.join(PRIVATE_QUESTIONS_DIR, `${roleId}.json`);
   try {
-    if (!existsSync(file)) {
-      return { screening_questions: [] };
+    if (existsSync(file)) {
+      const data = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+      return {
+        screening_questions: asQuestions(data.screening_questions),
+        challenge: asChallenge(data.challenge),
+      };
     }
-    const data = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
-    return {
-      screening_questions: asQuestions(data.screening_questions),
-      challenge: asChallenge(data.challenge),
-    };
   } catch {
-    // Unreadable/private sandbox paths should not take down landing/admin.
-    return { screening_questions: [] };
+    // fall through to embedded
   }
+
+  const embedded = embeddedQuestions[roleId as keyof typeof embeddedQuestions] as
+    | Record<string, unknown>
+    | undefined;
+  if (!embedded) return { screening_questions: [] };
+  return {
+    screening_questions: asQuestions(embedded.screening_questions),
+    challenge: asChallenge(embedded.challenge),
+  };
+}
+
+function roleFromMarkdown(raw: string, sourcePath: string): JobRole | null {
+  const parsed = matter(raw);
+  const d = parsed.data as Record<string, unknown>;
+  if (typeof d.id !== "string" || typeof d.title !== "string") return null;
+
+  const assessment = loadPrivateAssessment(d.id);
+  return {
+    id: d.id,
+    title: d.title,
+    department: typeof d.department === "string" ? d.department : "General",
+    location: typeof d.location === "string" ? d.location : "Unspecified",
+    employment_type: typeof d.employment_type === "string" ? d.employment_type : "full-time",
+    remote: Boolean(d.remote),
+    status: d.status === "closed" ? "closed" : "open",
+    summary: typeof d.summary === "string" ? d.summary : "",
+    compensation: typeof d.compensation === "string" ? d.compensation : undefined,
+    screening_questions: assessment.screening_questions,
+    challenge: assessment.challenge,
+    body: parsed.content.trim(),
+    sourcePath,
+  };
+}
+
+function loadJobsFromEmbedded(): JobRole[] {
+  const roles: JobRole[] = [];
+  for (const job of embeddedJobs) {
+    const role = roleFromMarkdown(job.raw, `embedded:${job.file}`);
+    if (role) roles.push(role);
+  }
+  return roles.sort((a, b) => a.title.localeCompare(b.title));
 }
 
 export function loadJobs(force = false): JobRole[] {
   if (cached && !force) return cached;
 
-  const files = readdirSync(JOBS_DIR).filter((f) => f.endsWith(".md") || f.endsWith(".json"));
-  const roles: JobRole[] = [];
+  try {
+    const files = readdirSync(JOBS_DIR).filter((f) => f.endsWith(".md") || f.endsWith(".json"));
+    const roles: JobRole[] = [];
 
-  for (const file of files) {
-    const sourcePath = path.join(JOBS_DIR, file);
-    const raw = readFileSync(sourcePath, "utf8");
+    for (const file of files) {
+      const sourcePath = path.join(JOBS_DIR, file);
+      const raw = readFileSync(sourcePath, "utf8");
 
-    if (file.endsWith(".json")) {
-      const data = JSON.parse(raw) as Partial<JobRole>;
-      if (!data.id || !data.title) continue;
-      const assessment = loadPrivateAssessment(data.id);
-      roles.push({
-        id: data.id,
-        title: data.title,
-        department: data.department ?? "General",
-        location: data.location ?? "Unspecified",
-        employment_type: data.employment_type ?? "full-time",
-        remote: Boolean(data.remote),
-        status: data.status === "closed" ? "closed" : "open",
-        summary: data.summary ?? "",
-        compensation: data.compensation,
-        screening_questions: assessment.screening_questions,
-        challenge: assessment.challenge,
-        body: data.body ?? "",
-        sourcePath,
-      });
-      continue;
+      if (file.endsWith(".json")) {
+        const data = JSON.parse(raw) as Partial<JobRole>;
+        if (!data.id || !data.title) continue;
+        const assessment = loadPrivateAssessment(data.id);
+        roles.push({
+          id: data.id,
+          title: data.title,
+          department: data.department ?? "General",
+          location: data.location ?? "Unspecified",
+          employment_type: data.employment_type ?? "full-time",
+          remote: Boolean(data.remote),
+          status: data.status === "closed" ? "closed" : "open",
+          summary: data.summary ?? "",
+          compensation: data.compensation,
+          screening_questions: assessment.screening_questions,
+          challenge: assessment.challenge,
+          body: data.body ?? "",
+          sourcePath,
+        });
+        continue;
+      }
+
+      const role = roleFromMarkdown(raw, sourcePath);
+      if (role) roles.push(role);
     }
 
-    const parsed = matter(raw);
-    const d = parsed.data as Record<string, unknown>;
-    if (typeof d.id !== "string" || typeof d.title !== "string") continue;
-
-    const assessment = loadPrivateAssessment(d.id);
-    roles.push({
-      id: d.id,
-      title: d.title,
-      department: typeof d.department === "string" ? d.department : "General",
-      location: typeof d.location === "string" ? d.location : "Unspecified",
-      employment_type: typeof d.employment_type === "string" ? d.employment_type : "full-time",
-      remote: Boolean(d.remote),
-      status: d.status === "closed" ? "closed" : "open",
-      summary: typeof d.summary === "string" ? d.summary : "",
-      compensation: typeof d.compensation === "string" ? d.compensation : undefined,
-      screening_questions: assessment.screening_questions,
-      challenge: assessment.challenge,
-      body: parsed.content.trim(),
-      sourcePath,
-    });
+    cached = roles.sort((a, b) => a.title.localeCompare(b.title));
+  } catch {
+    cached = loadJobsFromEmbedded();
   }
 
-  cached = roles.sort((a, b) => a.title.localeCompare(b.title));
   return cached;
 }
 
