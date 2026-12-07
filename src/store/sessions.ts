@@ -16,6 +16,8 @@ export interface ApplicationSession {
   started_at: string;
   last_seen_at: string;
   profile?: ApplicantProfile;
+  /** Plain-Markdown CV collected after basics, before screening. */
+  cv_markdown?: string;
   questions_unlocked: boolean;
   answers: ApplicationAnswer[];
   challenge_response?: string;
@@ -78,10 +80,28 @@ export async function setSessionProfile(
 ): Promise<{ ok: true; session: ApplicationSession } | { ok: false; reason: "no_session" }> {
   const current = await getSession(sessionId);
   if (!current) return { ok: false, reason: "no_session" };
+  // Basics only — CV + screening unlock happen in saveSessionCv.
   const session = await writeSession(
     touchFields({
       ...current,
       profile,
+      questions_unlocked: Boolean(current.cv_markdown?.trim()),
+    }),
+  );
+  return { ok: true, session };
+}
+
+export async function saveSessionCv(
+  sessionId: string,
+  cvMarkdown: string,
+): Promise<{ ok: true; session: ApplicationSession } | { ok: false; reason: "no_session" | "no_profile" }> {
+  const current = await getSession(sessionId);
+  if (!current) return { ok: false, reason: "no_session" };
+  if (!current.profile) return { ok: false, reason: "no_profile" };
+  const session = await writeSession(
+    touchFields({
+      ...current,
+      cv_markdown: cvMarkdown,
       questions_unlocked: true,
     }),
   );
@@ -132,12 +152,19 @@ export async function requireSession(sessionId: string): Promise<
 
 export async function requireUnlockedSession(sessionId: string): Promise<
   | { ok: true; session: ApplicationSession }
-  | { ok: false; reason: "no_session" | "profile_incomplete"; session?: ApplicationSession }
+  | {
+      ok: false;
+      reason: "no_session" | "profile_incomplete" | "cv_incomplete";
+      session?: ApplicationSession;
+    }
 > {
   const found = await requireSession(sessionId);
   if (!found.ok) return found;
-  if (!found.session.questions_unlocked || !found.session.profile) {
+  if (!found.session.profile) {
     return { ok: false, reason: "profile_incomplete", session: found.session };
+  }
+  if (!found.session.cv_markdown?.trim() || !found.session.questions_unlocked) {
+    return { ok: false, reason: "cv_incomplete", session: found.session };
   }
   return { ok: true, session: found.session };
 }

@@ -103,7 +103,8 @@ compensation: Optional band text
 | Tool | `get_role_details` | Public JD only (questions stay hidden) |
 | Tool | `start_application` | Creates a **session_id** + basics checklist |
 | Tool | `provide_applicant_info` | Save bio + consent (`session_id` required) |
-| Tool | `get_next_question` | Exactly one next question/challenge |
+| Tool | `provide_cv` | Save CV/resume as **plain Markdown** text |
+| Tool | `get_next_question` | Exactly one next step (CV → question → challenge) |
 | Tool | `answer_question` | Save one screening answer |
 | Tool | `answer_challenge` | Save challenge response |
 | Tool | `abandon_application` | Cancel one session |
@@ -113,7 +114,9 @@ compensation: Optional band text
 | Resource | `company://about` etc. | Culture docs |
 | Prompt | `apply-for-role` | Guided conversational apply workflow |
 
-**Apply flow:** `start_application` → keep `session_id` → basics → `provide_applicant_info` → **one question at a time** via `get_next_question` / `answer_question` → preview → submit.
+**Apply flow:** `start_application` → keep `session_id` → basics → `provide_applicant_info` → **Markdown CV** via `get_next_question` / `provide_cv` → **one question at a time** via `get_next_question` / `answer_question` → preview → submit.
+
+The admin inbox renders a live Markdown **preview** of each CV (plus a raw Markdown tab).
 
 Every follow-up tool requires `session_id`. Concurrent candidates each get their own session; they do not share a global “active application” slot. Idle sessions expire (`SESSION_TTL_MS`, default 6h).
 

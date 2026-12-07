@@ -39,6 +39,17 @@ export const provideApplicantInfoInputSchema = z.object({
     .describe("Must be true after candidate accepts the privacy policy"),
 });
 
+export const provideCvInputSchema = z.object({
+  session_id: sessionIdSchema,
+  cv_markdown: z
+    .string()
+    .min(40)
+    .max(30_000)
+    .describe(
+      "Full CV/resume as plain Markdown text only (headings, bullets, links). Do not send a file or binary.",
+    ),
+});
+
 export const getNextQuestionInputSchema = z.object({
   session_id: sessionIdSchema,
 });
@@ -70,6 +81,7 @@ export const applicationPayloadSchema = z.object({
   email: z.email().max(254).optional(),
   links: z.array(z.url()).max(5).optional(),
   summary: z.string().min(1).max(2000).optional(),
+  cv_markdown: z.string().min(40).max(30_000).optional(),
   answers: z.array(applicationAnswerSchema).max(20).optional(),
   challenge_response: z.string().max(5000).optional(),
   consent_accepted: z.literal(true).optional(),
@@ -93,6 +105,7 @@ export type ApplicationPayloadInput = {
   email: string;
   links: string[];
   summary: string;
+  cv_markdown: string;
   answers: Array<{ question_id: string; answer: string }>;
   challenge_response?: string;
   consent_accepted: true;

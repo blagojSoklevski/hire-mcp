@@ -23,6 +23,7 @@ export const webhookSink: ApplicationSink = {
         email: ctx.application.email,
         links: ctx.application.links.join(", "),
         summary: ctx.application.summary,
+        cv_markdown: ctx.application.cv_markdown.slice(0, 3500),
         answers,
         challenge_response: ctx.application.challenge_response,
       }),

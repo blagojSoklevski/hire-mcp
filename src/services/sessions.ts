@@ -6,6 +6,7 @@ import {
   requireUnlockedSession,
   saveChallengeResponse,
   saveScreeningAnswer,
+  saveSessionCv,
   setSessionProfile,
   startSession,
   type ApplicantProfile,
@@ -18,6 +19,9 @@ const REQUIRED_PROFILE_FIELDS = [
   "links",
   "consent_accepted",
 ] as const;
+
+const CV_PROMPT =
+  "Paste your full CV/resume as plain Markdown text only (use headings, bullets, and links). Do not upload a file or paste binary/PDF content — Markdown text only.";
 
 function passSessionId(sessionId: string): string {
   return `Always pass session_id="${sessionId}" on every follow-up tool call.`;
@@ -48,11 +52,11 @@ export async function beginApplication(roleId: string) {
       links: "Optional but recommended links (GitHub, LinkedIn, portfolio)",
       consent_accepted: `Confirm acceptance of the privacy policy (${company.privacyPolicyUrl}; retention ${company.retentionDays} days)`,
     },
-    required_before_questions: [...REQUIRED_PROFILE_FIELDS],
+    required_before_questions: [...REQUIRED_PROFILE_FIELDS, "cv_markdown"],
     privacy_policy_url: company.privacyPolicyUrl,
     retention_days: company.retentionDays,
     important:
-      "Ask ONLY for basics now. Do not mention, list, or ask any screening questions or challenges yet.",
+      "Ask ONLY for basics now. Do not ask for the CV yet, and do not mention screening questions or challenges.",
     next_step: `${passSessionId(session.session_id)} Collect basics, then call provide_applicant_info with this session_id.`,
   };
 }
@@ -72,35 +76,90 @@ export async function saveApplicantInfo(sessionId: string, profile: ApplicantPro
     session_id: saved.session.session_id,
     role_id: saved.session.role_id,
     role_title: role?.title ?? saved.session.role_id,
+    phase: "cv" as const,
+    questions_unlocked: false,
+    important:
+      "Basics are done. Next: ask for the CV as plain Markdown text, then call provide_cv. Do not start screening questions yet.",
+    next_step: `${passSessionId(saved.session.session_id)} Call get_next_question (expect the CV step), then provide_cv.`,
+  };
+}
+
+export async function saveCv(sessionId: string, cvMarkdown: string) {
+  const saved = await saveSessionCv(sessionId, cvMarkdown);
+  if (!saved.ok) {
+    if (saved.reason === "no_session") {
+      return {
+        ok: false as const,
+        error: "Unknown or expired session_id. Call start_application again.",
+      };
+    }
+    return {
+      ok: false as const,
+      error: "Finish basics via provide_applicant_info before providing a CV.",
+      phase: "basics" as const,
+    };
+  }
+
+  return {
+    ok: true as const,
+    session_id: saved.session.session_id,
+    role_id: saved.session.role_id,
     phase: "screening" as const,
     questions_unlocked: true,
+    cv_chars: saved.session.cv_markdown?.length ?? 0,
     important:
-      "Basics are done. Call get_next_question with this session_id and ask the candidate ONLY that one question.",
+      "CV saved. Call get_next_question with this session_id and ask the candidate ONLY that one screening question.",
     next_step: `${passSessionId(saved.session.session_id)} Call get_next_question now.`,
   };
 }
 
 /**
- * Returns exactly one next item: a screening question, the challenge, or ready-to-submit.
+ * Returns exactly one next item: CV request, a screening question, the challenge, or ready-to-submit.
  * Never returns the full question list.
  */
 export async function getNextQuestion(sessionId: string) {
-  const gate = await requireUnlockedSession(sessionId);
-  if (!gate.ok) {
-    if (gate.reason === "no_session") {
-      return {
-        ok: false as const,
-        error: "Unknown or expired session_id. Call start_application first.",
-        phase: "none" as const,
-      };
-    }
+  const found = await requireSession(sessionId);
+  if (!found.ok) {
     return {
       ok: false as const,
-      error: "Finish basics first via provide_applicant_info before any screening questions.",
+      error: "Unknown or expired session_id. Call start_application first.",
+      phase: "none" as const,
+    };
+  }
+
+  if (!found.session.profile) {
+    return {
+      ok: false as const,
+      error: "Finish basics first via provide_applicant_info before any CV or screening questions.",
       phase: "basics" as const,
-      session_id: gate.session?.session_id,
-      required_before_questions: [...REQUIRED_PROFILE_FIELDS],
-      active_role_id: gate.session?.role_id,
+      session_id: found.session.session_id,
+      required_before_questions: [...REQUIRED_PROFILE_FIELDS, "cv_markdown"],
+      active_role_id: found.session.role_id,
+    };
+  }
+
+  if (!found.session.cv_markdown?.trim()) {
+    return {
+      ok: true as const,
+      phase: "cv" as const,
+      session_id: found.session.session_id,
+      role_id: found.session.role_id,
+      step: {
+        type: "cv" as const,
+        prompt: CV_PROMPT,
+        format: "markdown" as const,
+      },
+      instruction: `${passSessionId(found.session.session_id)} Ask ONLY for the CV as Markdown. Then call provide_cv({ session_id, cv_markdown }).`,
+    };
+  }
+
+  const gate = await requireUnlockedSession(sessionId);
+  if (!gate.ok) {
+    return {
+      ok: false as const,
+      error: "Session is not ready for screening. Call provide_cv first.",
+      phase: "cv" as const,
+      session_id: found.session.session_id,
     };
   }
 
@@ -164,7 +223,10 @@ export async function answerQuestion(sessionId: string, questionId: string, answ
   if (!gate.ok) {
     return {
       ok: false as const,
-      error: "Unknown session or basics incomplete. Call start_application / provide_applicant_info.",
+      error:
+        gate.reason === "cv_incomplete"
+          ? "Provide the CV via provide_cv before answering screening questions."
+          : "Unknown session or basics incomplete. Call start_application / provide_applicant_info.",
     };
   }
 
@@ -209,7 +271,10 @@ export async function answerChallenge(sessionId: string, response: string) {
   if (!gate.ok) {
     return {
       ok: false as const,
-      error: "Unknown session or basics incomplete.",
+      error:
+        gate.reason === "cv_incomplete"
+          ? "Provide the CV via provide_cv before the challenge."
+          : "Unknown session or basics incomplete.",
     };
   }
 
@@ -272,13 +337,21 @@ export async function buildPayloadFromSession(sessionId: string): Promise<
       error:
         gate.reason === "no_session"
           ? "Unknown or expired session_id."
-          : "Session basics incomplete. Call provide_applicant_info first.",
+          : gate.reason === "cv_incomplete"
+            ? "CV missing. Call get_next_question / provide_cv first."
+            : "Session basics incomplete. Call provide_applicant_info first.",
     };
   }
   if (!gate.session.profile) {
     return {
       ok: false,
       error: "Session basics incomplete. Call provide_applicant_info first.",
+    };
+  }
+  if (!gate.session.cv_markdown?.trim()) {
+    return {
+      ok: false,
+      error: "CV missing. Call get_next_question / provide_cv first.",
     };
   }
 
@@ -311,6 +384,7 @@ export async function buildPayloadFromSession(sessionId: string): Promise<
       email: profile.email,
       links: profile.links,
       summary: profile.summary,
+      cv_markdown: gate.session.cv_markdown,
       answers: gate.session.answers,
       challenge_response: gate.session.challenge_response,
       consent_accepted: true,

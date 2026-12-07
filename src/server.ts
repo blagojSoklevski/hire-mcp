@@ -13,6 +13,7 @@ import {
   listOpenRolesInputSchema,
   previewApplicationInputSchema,
   provideApplicantInfoInputSchema,
+  provideCvInputSchema,
   startApplicationInputSchema,
   submitApplicationInputSchema,
 } from "./schemas.js";
@@ -29,6 +30,7 @@ import {
   cancelApplication,
   getNextQuestion,
   saveApplicantInfo,
+  saveCv,
 } from "./services/sessions.js";
 
 function textResult(data: unknown, isError = false) {
@@ -51,11 +53,12 @@ export function createHireMcpServer(): McpServer {
         "CRITICAL: start_application returns a session_id. Pass that same session_id on EVERY follow-up tool call.",
         "STRICT apply order (never skip):",
         "1) start_application(role_id) → save session_id",
-        "2) Ask ONLY basics (name, email, summary, links, privacy consent). Never mention screening questions yet.",
+        "2) Ask ONLY basics (name, email, summary, links, privacy consent). Never mention CV or screening yet.",
         "3) provide_applicant_info({ session_id, ...basics, consent_accepted: true })",
-        "4) get_next_question({ session_id }) → ask ONLY that one returned question → answer_question({ session_id, question_id, answer })",
-        "5) Repeat step 4 until challenge/ready_to_submit",
-        "6) preview_application({ session_id }) then submit_application({ session_id })",
+        "4) get_next_question → ask for CV as plain Markdown → provide_cv({ session_id, cv_markdown })",
+        "5) get_next_question → ask ONLY that one screening question → answer_question",
+        "6) Repeat step 5 until challenge/ready_to_submit",
+        "7) preview_application({ session_id }) then submit_application({ session_id })",
         "Never invent screening questions. Never list multiple screening questions in one message.",
         "Never read local job/question files for interview questions — only use get_next_question.",
         "Each candidate/conversation has its own session_id; do not reuse another candidate's session_id.",
@@ -110,7 +113,7 @@ export function createHireMcpServer(): McpServer {
         description_markdown: role.body,
         screening_questions_locked: true,
         how_to_apply:
-          "start_application → keep session_id → provide_applicant_info → get_next_question (one at a time) → answer_question → submit_application",
+          "start_application → keep session_id → provide_applicant_info → provide_cv (Markdown CV) → get_next_question (one at a time) → answer_question → submit_application",
         privacy_policy_url: company.privacyPolicyUrl,
         retention_days: company.retentionDays,
         hiring_email: company.hiringEmail,
@@ -137,7 +140,7 @@ export function createHireMcpServer(): McpServer {
     {
       title: "Provide applicant info",
       description:
-        "Save basics for a session_id (name, email, summary, links, privacy consent). Unlocks get_next_question.",
+        "Save basics for a session_id (name, email, summary, links, privacy consent). Next step is the Markdown CV via get_next_question / provide_cv.",
       inputSchema: provideApplicantInfoInputSchema,
     },
     async ({ session_id, ...profile }) => {
@@ -147,11 +150,25 @@ export function createHireMcpServer(): McpServer {
   );
 
   server.registerTool(
+    "provide_cv",
+    {
+      title: "Provide CV (Markdown)",
+      description:
+        "Save the candidate CV/resume as plain Markdown text for session_id. Required after basics and before screening questions.",
+      inputSchema: provideCvInputSchema,
+    },
+    async ({ session_id, cv_markdown }) => {
+      const result = await saveCv(session_id, cv_markdown);
+      return textResult(result, !result.ok);
+    },
+  );
+
+  server.registerTool(
     "get_next_question",
     {
       title: "Get next question",
       description:
-        "Return exactly ONE next step for session_id: a single screening question, the challenge, or ready_to_submit.",
+        "Return exactly ONE next step for session_id: CV request, a single screening question, the challenge, or ready_to_submit.",
       inputSchema: getNextQuestionInputSchema,
     },
     async ({ session_id }) => {
@@ -286,8 +303,9 @@ export function createHireMcpServer(): McpServer {
               "Hard rules:",
               "- Keep the session_id from start_application and pass it on every tool call.",
               "- Phase 1: ask ONLY basics (name, email, summary, links, privacy consent).",
-              "- NEVER show screening questions or the challenge during basics.",
-              "- Phase 2: call get_next_question({session_id}) and ask ONLY that one returned question.",
+              "- Phase 2: get_next_question → ask for CV as plain Markdown → provide_cv({session_id, cv_markdown}).",
+              "- NEVER show screening questions or the challenge during basics/CV.",
+              "- Phase 3: call get_next_question({session_id}) and ask ONLY that one returned question.",
               "- After each answer, call answer_question({session_id, ...}), then get_next_question again.",
               "- Do not dump multiple questions in one message.",
               "",
@@ -295,10 +313,11 @@ export function createHireMcpServer(): McpServer {
               "1. get_role_details",
               "2. start_application → remember session_id",
               "3. Ask basics only → provide_applicant_info({session_id, ..., consent_accepted:true})",
-              "4. Loop: get_next_question({session_id}) → ask that one question → answer_question({session_id, ...})",
-              "5. If challenge step appears → ask only that → answer_challenge({session_id, ...})",
-              "6. When phase is ready_to_submit → preview_application({session_id}) → submit_application({session_id})",
-              "7. Show receipt_id",
+              "4. get_next_question → collect Markdown CV → provide_cv({session_id, cv_markdown})",
+              "5. Loop: get_next_question({session_id}) → ask that one question → answer_question({session_id, ...})",
+              "6. If challenge step appears → ask only that → answer_challenge({session_id, ...})",
+              "7. When phase is ready_to_submit → preview_application({session_id}) → submit_application({session_id})",
+              "8. Show receipt_id",
             ].join("\n"),
           },
         },

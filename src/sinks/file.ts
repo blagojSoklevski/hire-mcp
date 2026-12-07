@@ -16,6 +16,7 @@ export const fileSink: ApplicationSink = {
       email: ctx.application.email,
       links: ctx.application.links,
       summary: ctx.application.summary,
+      cv_markdown: ctx.application.cv_markdown,
       answers: ctx.application.answers,
       challenge_response: ctx.application.challenge_response ?? null,
       consent_accepted: ctx.application.consent_accepted,

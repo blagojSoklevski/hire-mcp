@@ -54,6 +54,8 @@ export interface ApplicationPayload {
   email: string;
   links: string[];
   summary: string;
+  /** Candidate CV / resume as plain Markdown text (no file upload). */
+  cv_markdown: string;
   answers: ApplicationAnswer[];
   challenge_response?: string;
   consent_accepted: true;
@@ -90,6 +92,8 @@ export interface StoredApplication {
   email: string;
   links: string[];
   summary: string;
+  /** Candidate CV / resume as plain Markdown (empty on legacy rows). */
+  cv_markdown: string;
   answers: ApplicationAnswer[];
   challenge_response: string | null;
   consent_accepted: true;

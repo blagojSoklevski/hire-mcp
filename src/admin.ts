@@ -1,5 +1,6 @@
 import { loadCompanyConfig } from "./loaders/company.js";
 import { loadJobs } from "./loaders/jobs.js";
+import { renderMarkdownSafe } from "./markdown.js";
 import {
   applicationsStorePath,
   applicationStatuses,
@@ -18,6 +19,8 @@ export type AdminApplication = Omit<StoredApplication, "answers"> & {
   challenge_title: string | null;
   challenge_prompt: string | null;
   preview: string;
+  /** Server-rendered safe HTML preview of cv_markdown. */
+  cv_html: string;
 };
 
 function escapeHtml(value: string): string {
@@ -52,6 +55,7 @@ export function getAdminApplicationsPayload(): AdminApplication[] {
       challenge_title: role?.challenge?.title ?? null,
       challenge_prompt: role?.challenge?.prompt ?? null,
       preview: previewText(app.summary),
+      cv_html: app.cv_markdown?.trim() ? renderMarkdownSafe(app.cv_markdown) : "",
     };
   });
 }
@@ -428,6 +432,86 @@ export function renderApplicationsAdmin(): string {
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
+    .cv-tabs {
+      display: inline-flex;
+      gap: 4px;
+      margin: 0 0 10px;
+    }
+    .cv-tab {
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font: 12px/1.2 inherit;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .cv-tab.active {
+      background: #111827;
+      border-color: #111827;
+      color: #fff;
+      font-weight: 600;
+    }
+    .md-preview {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #FCFCFD;
+      padding: 14px 16px;
+      overflow-wrap: anywhere;
+      line-height: 1.55;
+      font-size: 14px;
+    }
+    .md-preview h1, .md-preview h2, .md-preview h3 {
+      margin: 0.85em 0 0.35em;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+    .md-preview h1 { font-size: 1.35rem; }
+    .md-preview h2 { font-size: 1.15rem; }
+    .md-preview h3 { font-size: 1.02rem; }
+    .md-preview p { margin: 0.55em 0; }
+    .md-preview ul, .md-preview ol { margin: 0.45em 0; padding-left: 1.25rem; }
+    .md-preview li { margin: 0.2em 0; }
+    .md-preview code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9em;
+      background: #F3F4F6;
+      border-radius: 4px;
+      padding: 0.1em 0.35em;
+    }
+    .md-preview pre {
+      margin: 0.7em 0;
+      padding: 10px 12px;
+      overflow: auto;
+      background: #111827;
+      color: #F9FAFB;
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .md-preview pre code { background: transparent; color: inherit; padding: 0; }
+    .md-preview a { color: #1D4ED8; }
+    .md-preview blockquote {
+      margin: 0.7em 0;
+      padding-left: 12px;
+      border-left: 3px solid #D1D5DB;
+      color: var(--muted);
+    }
+    .cv-raw {
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #111827;
+      color: #E5E7EB;
+      padding: 12px 14px;
+      max-height: 480px;
+      overflow: auto;
+    }
     textarea#notes {
       width: 100%;
       min-height: 96px;
@@ -514,7 +598,7 @@ export function renderApplicationsAdmin(): string {
     ${applications.length ? `
       <section class="toolbar">
         <div class="pills" id="status-pills">${statusPills}</div>
-        <input id="search" type="search" placeholder="Search candidate, role, email, summary" />
+        <input id="search" type="search" placeholder="Search candidate, role, email, summary, CV" />
         <select id="role-filter">
           <option value="">All roles</option>
           ${roleFilterOptions}
@@ -655,7 +739,7 @@ export function renderApplicationsAdmin(): string {
         const matchesStatus = activeStatus === 'all' || app.status === activeStatus;
         const matchesRole = !role || app.role_title === role;
         const hay = [
-          app.full_name, app.email, app.role_title, app.role_id, app.summary, app.notes || '',
+          app.full_name, app.email, app.role_title, app.role_id, app.summary, app.cv_markdown || '', app.notes || '',
           ...(app.answers || []).flatMap((a) => [a.question, a.answer]),
           app.challenge_response || '',
         ].join(' ').toLowerCase();
@@ -734,6 +818,9 @@ export function renderApplicationsAdmin(): string {
         app.email,
         '',
         app.summary,
+        '',
+        '*CV (Markdown)*',
+        (app.cv_markdown || '').slice(0, 1500) || '_No CV_',
         '',
         '*Screening*',
         answers || '_No answers_',
@@ -824,6 +911,20 @@ export function renderApplicationsAdmin(): string {
           </section>
 
           <section class="section">
+            <div class="notes-row">
+              <h4>CV</h4>
+              <div class="cv-tabs" role="tablist">
+                <button type="button" class="cv-tab active" data-cv-tab="preview">Preview</button>
+                <button type="button" class="cv-tab" data-cv-tab="raw">Markdown</button>
+              </div>
+            </div>
+            \${app.cv_markdown
+              ? \`<div id="cv-preview" class="md-preview">\${app.cv_html || ''}</div>
+                 <pre id="cv-raw" class="cv-raw" hidden>\${escapeHtmlClient(app.cv_markdown)}</pre>\`
+              : '<p class="muted">No CV submitted</p>'}
+          </section>
+
+          <section class="section">
             <h4>Screening questions &amp; answers</h4>
             \${answers}
           </section>
@@ -888,6 +989,16 @@ export function renderApplicationsAdmin(): string {
         } catch (err) {
           alert(err instanceof Error ? err.message : String(err));
         }
+      });
+      panel.querySelectorAll('[data-cv-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-cv-tab');
+          const preview = panel.querySelector('#cv-preview');
+          const raw = panel.querySelector('#cv-raw');
+          panel.querySelectorAll('[data-cv-tab]').forEach((t) => t.classList.toggle('active', t === btn));
+          if (preview) preview.hidden = mode !== 'preview';
+          if (raw) raw.hidden = mode !== 'raw';
+        });
       });
 
       panel.setAttribute('aria-hidden', 'false');

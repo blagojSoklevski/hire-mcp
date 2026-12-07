@@ -20,6 +20,7 @@ export const consoleSink: ApplicationSink = {
         email: ctx.application.email,
         links: ctx.application.links.join(", "),
         summary: ctx.application.summary,
+        cv_markdown: ctx.application.cv_markdown,
         answers,
         challenge_response: ctx.application.challenge_response,
       }),

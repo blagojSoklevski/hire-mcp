@@ -30,6 +30,7 @@ export async function resolveApplicationPayload(
 
   const payload: ApplicationPayloadInput = {
     ...fromSession.payload,
+    cv_markdown: partial?.cv_markdown?.trim() || fromSession.payload.cv_markdown,
     challenge_response:
       partial?.challenge_response?.trim() || fromSession.payload.challenge_response,
     answers: partial?.answers?.length ? partial.answers : fromSession.payload.answers,
@@ -56,6 +57,13 @@ export function validateApplicationDraft(input: ApplicationPayloadInput): {
     issues.push({
       field: "consent_accepted",
       message: `Must be true after accepting the privacy policy (${company.privacyPolicyUrl}).`,
+    });
+  }
+
+  if (!input.cv_markdown?.trim() || input.cv_markdown.trim().length < 40) {
+    issues.push({
+      field: "cv_markdown",
+      message: "CV is required as plain Markdown text (call get_next_question / provide_cv).",
     });
   }
 

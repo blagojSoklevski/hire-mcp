@@ -88,6 +88,28 @@ async function runApplyFlow(opts: {
     }
 
     const step = next.step as { type: string; question?: { id: string } };
+    if (step.type === "cv") {
+      await client.callTool({
+        name: "provide_cv",
+        arguments: {
+          session_id: sessionId,
+          cv_markdown: [
+            `# ${opts.fullName}`,
+            "",
+            "## Summary",
+            `Simulator CV for ${opts.label}.`,
+            "",
+            "## Experience",
+            "- Built MCP hiring intake tools",
+            "- Shipped TypeScript services on Hono",
+            "",
+            "## Skills",
+            "- TypeScript, MCP, product engineering",
+          ].join("\n"),
+        },
+      });
+      continue;
+    }
     if (step.type === "screening_question" && step.question) {
       await client.callTool({
         name: "answer_question",
@@ -183,6 +205,34 @@ async function runConcurrentIsolation() {
     },
   });
 
+  const cvA = parse(
+    await client.callTool({
+      name: "get_next_question",
+      arguments: { session_id: sessionA },
+    }),
+  );
+  const cvB = parse(
+    await client.callTool({
+      name: "get_next_question",
+      arguments: { session_id: sessionB },
+    }),
+  );
+  if ((cvA.step as { type?: string })?.type !== "cv" || (cvB.step as { type?: string })?.type !== "cv") {
+    throw new Error("expected CV step after basics for both sessions");
+  }
+
+  const sampleCv = (name: string) =>
+    `# ${name}\n\n## Summary\nConcurrent isolation CV for ${name}.\n\n## Experience\n- MCP tooling\n`;
+
+  await client.callTool({
+    name: "provide_cv",
+    arguments: { session_id: sessionA, cv_markdown: sampleCv("Candidate A") },
+  });
+  await client.callTool({
+    name: "provide_cv",
+    arguments: { session_id: sessionB, cv_markdown: sampleCv("Candidate B") },
+  });
+
   const nextA = parse(
     await client.callTool({
       name: "get_next_question",
@@ -199,9 +249,6 @@ async function runConcurrentIsolation() {
   const qA = (nextA.step as { question?: { id: string } })?.question?.id;
   const qB = (nextB.step as { question?: { id: string } })?.question?.id;
   if (!qA || !qB) throw new Error("expected screening questions for both sessions");
-  if (qA === qB) {
-    // Different roles should usually differ; still OK if same id string, but roles must differ.
-  }
   if (nextA.role_id === nextB.role_id) {
     throw new Error("concurrent sessions clobbered role_id");
   }

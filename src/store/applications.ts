@@ -47,6 +47,7 @@ function normalizeRecord(
       : record.submitted_at;
   return {
     ...record,
+    cv_markdown: typeof record.cv_markdown === "string" ? record.cv_markdown : "",
     notes: typeof record.notes === "string" ? record.notes : "",
     status,
     status_updated_at: updatedAt,
