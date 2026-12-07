@@ -1,4 +1,1 @@
-{
-  "buildCommand": "echo \"skip app build for serverless api\"",
-  "rewrites": [{ "source": "/(.*)", "destination": "/api" }]
-}
+{}
