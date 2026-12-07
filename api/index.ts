@@ -1,4 +1,8 @@
-import { handle } from "@hono/node-server/vercel";
 import { createApp } from "../src/app.js";
 
-export default handle(createApp());
+// Vercel Node invokes a Web Fetch handler (Request => Response).
+// Export the Hono app directly — do not use @hono/node-server/vercel
+// (that adapter expects Node IncomingMessage/ServerResponse).
+const app = createApp();
+
+export default app;

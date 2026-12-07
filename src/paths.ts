@@ -17,7 +17,14 @@ function findRoot(start: string): string {
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** Repo root containing config/ and jobs/. */
-export const ROOT_DIR = findRoot(here);
+export const ROOT_DIR = (() => {
+  try {
+    return findRoot(here);
+  } catch {
+    // Vercel / bundled entry: walk from cwd as a fallback.
+    return findRoot(process.cwd());
+  }
+})();
 
 export const CONFIG_DIR = path.join(ROOT_DIR, "config");
 export const CULTURE_DIR = path.join(CONFIG_DIR, "culture");
