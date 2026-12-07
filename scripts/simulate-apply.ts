@@ -1,9 +1,10 @@
 /**
- * Local MCP client simulator for the gated, question-by-question apply flow.
+ * Manual MCP smoke simulator for the gated, question-by-question apply flow.
+ * Prefer `npm test` for the automated unit suite; use this for end-to-end smoke.
  *
- * Usage: npm run test:apply
- * Optional: ROLE_ID=product-designer EMAIL=you@example.com npm run test:apply
- * Concurrent check: CONCURRENT=1 npm run test:apply
+ * Usage: npm run test:smoke
+ * Optional: ROLE_ID=product-designer EMAIL=you@example.com npm run test:smoke
+ * Concurrent check: CONCURRENT=1 npm run test:smoke
  */
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { createHireMcpServer } from "../src/server.js";

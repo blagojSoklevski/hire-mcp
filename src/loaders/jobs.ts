@@ -31,14 +31,19 @@ function loadPrivateAssessment(roleId: string): {
   challenge?: RoleChallenge;
 } {
   const file = path.join(PRIVATE_QUESTIONS_DIR, `${roleId}.json`);
-  if (!existsSync(file)) {
+  try {
+    if (!existsSync(file)) {
+      return { screening_questions: [] };
+    }
+    const data = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+    return {
+      screening_questions: asQuestions(data.screening_questions),
+      challenge: asChallenge(data.challenge),
+    };
+  } catch {
+    // Unreadable/private sandbox paths should not take down landing/admin.
     return { screening_questions: [] };
   }
-  const data = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
-  return {
-    screening_questions: asQuestions(data.screening_questions),
-    challenge: asChallenge(data.challenge),
-  };
 }
 
 export function loadJobs(force = false): JobRole[] {
@@ -119,4 +124,9 @@ export function getOpenRoles(filters?: {
 
 export function getRoleById(roleId: string): JobRole | undefined {
   return loadJobs().find((role) => role.id === roleId);
+}
+
+/** Test helper — do not use in production paths. */
+export function __resetJobsForTests(): void {
+  cached = null;
 }

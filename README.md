@@ -34,10 +34,13 @@ npm run dev
 
 **3. Apply in chat**
 
-Reload the client, start a **new** chat, and ask it to list open roles and help you apply. Or simulate a full flow (includes concurrent session isolation):
+Reload the client, start a **new** chat, and ask it to list open roles and help you apply. Or run the automated suite / optional MCP smoke simulator:
 
 ```bash
-npm run test:apply
+npm test                 # unit + integration
+npm run test:unit
+npm run test:integration
+npm run test:smoke       # manual end-to-end MCP smoke
 ```
 
 - Landing + copy-paste config: http://localhost:8787
@@ -141,7 +144,7 @@ WEBHOOK_URL=https://hooks.slack.com/services/...
 WEBHOOK_FORMAT=slack
 ```
 
-3. Run `npm run test:apply` — you should see a console log and a Slack message with delimited candidate fields.
+3. Run `npm run test:smoke` — you should see a console log and a Slack message with delimited candidate fields.
 
 Discord: set `WEBHOOK_FORMAT=discord`.
 

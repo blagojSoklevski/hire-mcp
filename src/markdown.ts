@@ -40,10 +40,11 @@ export function renderMarkdownSafe(source: string): string {
       continue;
     }
 
-    if (/^> /.test(line)) {
+    // escapeHtml runs first, so Markdown `>` becomes `&gt;`.
+    if (/^&gt; /.test(line)) {
       const quote: string[] = [];
-      while (i < lines.length && /^> /.test(lines[i] ?? "")) {
-        quote.push((lines[i] ?? "").replace(/^> /, ""));
+      while (i < lines.length && /^&gt; /.test(lines[i] ?? "")) {
+        quote.push((lines[i] ?? "").replace(/^&gt; /, ""));
         i += 1;
       }
       out.push(`<blockquote>${inline(quote.join(" "))}</blockquote>`);
@@ -82,7 +83,7 @@ export function renderMarkdownSafe(source: string): string {
       i < lines.length &&
       (lines[i] ?? "").trim() &&
       !/^#{1,3} /.test(lines[i] ?? "") &&
-      !/^> /.test(lines[i] ?? "") &&
+      !/^&gt; /.test(lines[i] ?? "") &&
       !/^[-*] /.test(lines[i] ?? "") &&
       !/^\d+\. /.test(lines[i] ?? "") &&
       !(lines[i] ?? "").includes("\0FENCE")

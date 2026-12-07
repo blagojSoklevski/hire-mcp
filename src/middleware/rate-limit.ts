@@ -36,3 +36,8 @@ export function clientIpFromHeaders(headers: Headers, fallback = "unknown"): str
   if (forwarded) return forwarded.split(",")[0]?.trim() || fallback;
   return headers.get("cf-connecting-ip") ?? headers.get("x-real-ip") ?? fallback;
 }
+
+/** Test helper — do not use in production paths. */
+export function __resetRateLimitForTests(): void {
+  buckets.clear();
+}

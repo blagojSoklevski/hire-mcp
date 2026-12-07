@@ -13,6 +13,11 @@
     "mcp": "tsx src/stdio.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:smoke": "tsx scripts/simulate-apply.ts",
     "test:apply": "tsx scripts/simulate-apply.ts"
   },
   "keywords": [
@@ -48,6 +53,7 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "tsx": "^4.19.0",
-    "typescript": "^5.8.0"
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.7"
   }
 }
