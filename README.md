@@ -46,6 +46,8 @@ npm run test:apply
 
 ### Live demo
 
+**Repo:** https://github.com/blagojSoklevski/hire-mcp
+
 Once deployed, set `MCP_PUBLIC_URL` to your public `/mcp` URL. The landing page will show the exact client config to paste.
 
 <!-- Update after deploy: https://YOUR_DEMO_URL -->

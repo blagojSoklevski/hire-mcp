@@ -11,8 +11,8 @@ Companies still make candidates fill forms while their AI assistants sit idle.
 - Employers host a deterministic intake API — **no LLM bill on your side**
 - Roles + screening stay in Markdown/JSON you control; apps land in Slack or an admin inbox
 
-Repo: <!-- add GitHub URL -->
-Demo: <!-- add live URL -->
+Repo: https://github.com/blagojSoklevski/hire-mcp
+Demo: <!-- add live URL after deploy -->
 
 Building more tools like this. Open to roles where I get to ship agent infrastructure end-to-end.
 
