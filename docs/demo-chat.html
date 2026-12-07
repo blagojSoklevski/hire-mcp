@@ -72,13 +72,17 @@
     <div class="bar"><span class="dot"></span> Cursor · MCP tools: northbeam · hire-mcp</div>
     <div class="chat">
       <div class="msg user">List open roles at Northbeam and help me apply for Product Designer.</div>
-      <div class="msg tool"><div class="label">tool · list_open_roles</div>[{ "id": "product-designer", "title": "Product Designer", "location": "Remote" },
- { "id": "senior-fullstack", "title": "Senior Fullstack Engineer", "location": "Remote (EU-friendly)" }]</div>
-      <div class="msg assistant">Two open roles. Starting an application for <strong>Product Designer</strong>…</div>
-      <div class="msg tool"><div class="label">tool · start_application → provide_applicant_info → get_next_question ×3 → submit_application</div>session_id=sess_…
+      <div class="msg tool"><div class="label">tool · list_open_roles → start_application → provide_applicant_info</div>session_id=sess_…
+basics saved · next: CV (Markdown)</div>
+      <div class="msg assistant">Basics are in. Please paste your <strong>CV as plain Markdown</strong> (no file upload).</div>
+      <div class="msg user"># Ada Designer
+## Experience
+- Shipped MCP hiring flows
+- Designed agent-native careers UX</div>
+      <div class="msg tool"><div class="label">tool · provide_cv → get_next_question → submit_application</div>cv_markdown saved
 receipt_id=app_…
 status=submitted</div>
-      <div class="msg assistant">Done. Your application is in the employer inbox. <span class="ok">Zero LLM cost on their side</span> — you brought the assistant; they hosted deterministic MCP intake.</div>
+      <div class="msg assistant">Done — application + Markdown CV are in the employer inbox with a live preview. <span class="ok">Zero LLM cost on their side.</span></div>
     </div>
   </div>
 </body>

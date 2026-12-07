@@ -2,7 +2,7 @@
 
 **Self-hosted hiring intake over MCP.** Candidates apply from Claude Desktop, Cursor, or any MCP client. You run a deterministic HTTP service — **zero LLM cost on the employer side**.
 
-![hire-mcp demo](docs/demo.gif)
+![hire-mcp demo — apply in chat, then review the Markdown CV preview in the admin inbox](docs/demo.gif)
 
 > Not a candidate auto-apply bot, paid ATS wrapper, or agent marketplace. This is an MIT **employer intake** template you white-label and host yourself.
 
