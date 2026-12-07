@@ -1,6 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import companyJson from "./bundled/config/company.json" with { type: "json" };
+
+// Keep the JSON module in the graph so bundlers always emit it.
+void companyJson;
 
 function hasCompanyConfig(dir: string): boolean {
   return existsSync(path.join(dir, "config", "company.json"));
@@ -27,13 +31,17 @@ const BUNDLED_FILES = [
   "./bundled/config/culture/tech-stack.md",
   "./bundled/jobs/product-designer.md",
   "./bundled/jobs/senior-fullstack.md",
-  "./bundled/private/questions/product-designer.json",
-  "./bundled/private/questions/senior-fullstack.json",
+  "./bundled/screening/questions/product-designer.json",
+  "./bundled/screening/questions/senior-fullstack.json",
 ] as const;
 
 for (const rel of BUNDLED_FILES) {
-  // Static URL + readFileSync so file tracers keep these in the function bundle.
-  readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
+  try {
+    // Static URL + readFileSync so file tracers keep these in the function bundle.
+    readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
+  } catch {
+    // Missing at runtime until NFT/includeFiles catch up; resolveRoot still tries.
+  }
 }
 
 function resolveRoot(): string {
@@ -66,11 +74,13 @@ function resolveRoot(): string {
   );
 }
 
-/** Repo root containing config/ and jobs/. */
+/** Root containing config/ and jobs/ (repo root locally, src/bundled on Vercel). */
 export const ROOT_DIR = resolveRoot();
 
 export const CONFIG_DIR = path.join(ROOT_DIR, "config");
 export const CULTURE_DIR = path.join(CONFIG_DIR, "culture");
 export const JOBS_DIR = path.join(ROOT_DIR, "jobs");
-export const PRIVATE_QUESTIONS_DIR = path.join(ROOT_DIR, "private", "questions");
+export const PRIVATE_QUESTIONS_DIR = existsSync(path.join(ROOT_DIR, "screening", "questions"))
+  ? path.join(ROOT_DIR, "screening", "questions")
+  : path.join(ROOT_DIR, "private", "questions");
 export const COMPANY_CONFIG_PATH = path.join(CONFIG_DIR, "company.json");

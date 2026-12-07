@@ -4,6 +4,7 @@
   "functions": {
     "api/index.ts": {
       "includeFiles": [
+        "src/bundled/**",
         "api/vendor/**",
         "config/**",
         "jobs/**",
@@ -14,6 +15,7 @@
     },
     "src/index.ts": {
       "includeFiles": [
+        "src/bundled/**",
         "api/vendor/**",
         "config/**",
         "jobs/**",
