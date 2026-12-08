@@ -2,8 +2,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } fr
 import path from "node:path";
 import { ROOT_DIR } from "../paths.js";
 import type { ApplicationReviewStatus, StoredApplication } from "../types.js";
+import { getKvStore, kvBackendName } from "./kv.js";
 
 const DEFAULT_RELATIVE = path.join("data", "applications.jsonl");
+const KV_LIST_KEY = "hire:applications";
 const VALID_STATUSES: ApplicationReviewStatus[] = [
   "new",
   "reviewing",
@@ -21,6 +23,11 @@ export function applicationsStorePath(): string {
     : path.join(ROOT_DIR, DEFAULT_RELATIVE);
 }
 
+/** Human-readable store location for admin UI / sink details. */
+export function applicationsStoreLabel(): string {
+  return usesKvStore() ? `upstash:${KV_LIST_KEY}` : applicationsStorePath();
+}
+
 export function ensureApplicationsStore(): string {
   const filePath = applicationsStorePath();
   mkdirSync(path.dirname(filePath), { recursive: true });
@@ -28,6 +35,10 @@ export function ensureApplicationsStore(): string {
     writeFileSync(filePath, "", "utf8");
   }
   return filePath;
+}
+
+function usesKvStore(): boolean {
+  return kvBackendName() === "upstash";
 }
 
 function normalizeStatus(value: unknown): ApplicationReviewStatus {
@@ -54,47 +65,77 @@ function normalizeRecord(
   } as StoredApplication;
 }
 
-function rewriteAll(apps: StoredApplication[]): void {
+function sortNewestFirst(apps: StoredApplication[]): StoredApplication[] {
+  return [...apps].sort((a, b) => b.submitted_at.localeCompare(a.submitted_at));
+}
+
+async function readKvAll(): Promise<StoredApplication[]> {
+  const raw = await getKvStore().getJson<StoredApplication[]>(KV_LIST_KEY);
+  if (!Array.isArray(raw)) return [];
+  return sortNewestFirst(raw.map((row) => normalizeRecord(row)));
+}
+
+async function writeKvAll(apps: StoredApplication[]): Promise<void> {
+  const ordered = [...apps].sort((a, b) => a.submitted_at.localeCompare(b.submitted_at));
+  await getKvStore().setJson(KV_LIST_KEY, ordered);
+}
+
+function readFileAll(): StoredApplication[] {
+  const filePath = applicationsStorePath();
+  if (!existsSync(filePath)) return [];
+  const raw = readFileSync(filePath, "utf8");
+  return sortNewestFirst(
+    raw
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => normalizeRecord(JSON.parse(line) as StoredApplication)),
+  );
+}
+
+function rewriteFileAll(apps: StoredApplication[]): void {
   const filePath = ensureApplicationsStore();
-  const body = apps
+  const body = [...apps]
     .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at))
     .map((app) => JSON.stringify(app))
     .join("\n");
   writeFileSync(filePath, body ? `${body}\n` : "", "utf8");
 }
 
-export function appendStoredApplication(
+export async function appendStoredApplication(
   record: Omit<StoredApplication, "status" | "status_updated_at"> &
     Partial<Pick<StoredApplication, "status" | "status_updated_at">>,
-): string {
-  const filePath = ensureApplicationsStore();
+): Promise<string> {
   const normalized = normalizeRecord(record);
+
+  if (usesKvStore()) {
+    const all = await readKvAll();
+    const withoutDup = all.filter((app) => app.receipt_id !== normalized.receipt_id);
+    withoutDup.push(normalized);
+    await writeKvAll(withoutDup);
+    return applicationsStoreLabel();
+  }
+
+  const filePath = ensureApplicationsStore();
   appendFileSync(filePath, `${JSON.stringify(normalized)}\n`, "utf8");
   return filePath;
 }
 
-export function listStoredApplications(): StoredApplication[] {
-  const filePath = applicationsStorePath();
-  if (!existsSync(filePath)) return [];
-  const raw = readFileSync(filePath, "utf8");
-  return raw
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => normalizeRecord(JSON.parse(line) as StoredApplication))
-    .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at));
+export async function listStoredApplications(): Promise<StoredApplication[]> {
+  if (usesKvStore()) return readKvAll();
+  return readFileAll();
 }
 
-export function updateStoredApplicationStatus(
+export async function updateStoredApplicationStatus(
   receiptId: string,
   status: ApplicationReviewStatus,
-): { ok: true } | { ok: false; error: string } {
+): Promise<{ ok: true } | { ok: false; error: string }> {
   const normalizedStatus = normalizeStatus(status);
   if (normalizedStatus !== status) {
     return { ok: false, error: `Invalid status: ${status}` };
   }
 
-  const all = listStoredApplications();
+  const all = await listStoredApplications();
   let found = false;
   const updated = all.map((app) => {
     if (app.receipt_id !== receiptId) return app;
@@ -110,15 +151,16 @@ export function updateStoredApplicationStatus(
     return { ok: false, error: `Unknown receipt_id: ${receiptId}` };
   }
 
-  rewriteAll(updated);
+  if (usesKvStore()) await writeKvAll(updated);
+  else rewriteFileAll(updated);
   return { ok: true };
 }
 
-export function updateStoredApplicationNotes(
+export async function updateStoredApplicationNotes(
   receiptId: string,
   notes: string,
-): { ok: true } | { ok: false; error: string } {
-  const all = listStoredApplications();
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const all = await listStoredApplications();
   let found = false;
   const updated = all.map((app) => {
     if (app.receipt_id !== receiptId) return app;
@@ -133,7 +175,8 @@ export function updateStoredApplicationNotes(
     return { ok: false, error: `Unknown receipt_id: ${receiptId}` };
   }
 
-  rewriteAll(updated);
+  if (usesKvStore()) await writeKvAll(updated);
+  else rewriteFileAll(updated);
   return { ok: true };
 }
 

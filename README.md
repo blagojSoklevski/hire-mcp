@@ -136,11 +136,11 @@ Every follow-up tool requires `session_id`. Concurrent candidates each get their
 After `submit_application`:
 
 1. **Admin inbox:** open `/admin/applications` in the browser (auto-refreshes every 5s)
-2. **Local file (default):** `data/applications.jsonl` — open that file or run `cat data/applications.jsonl`
+2. **Store:** local `data/applications.jsonl` by default; **Upstash Redis** when `UPSTASH_*` is set (Vercel)
 3. **Console:** logged on the server / MCP process stderr
 4. **Slack/Discord:** if `WEBHOOK_URL` is set
 
-The admin page is a thin view over the JSONL file with inline status updates (`new`, `reviewing`, `interview`, `rejected`, `hired`).
+The admin page is a thin view over that store with inline status updates (`new`, `reviewing`, `interview`, `rejected`, `hired`).
 
 ## Slack webhook (demo sink)
 
@@ -167,10 +167,10 @@ Discord: set `WEBHOOK_FORMAT=discord`.
 
 ## Deploy
 
-Sessions, receipts, and duplicate cooldowns use a small KV layer (`src/store/kv.ts`):
+Sessions, receipts, duplicate cooldowns, and (on Upstash) the admin application inbox use a small KV layer (`src/store/kv.ts`):
 
-- **Default:** in-memory (local + single-process Railway/Docker)
-- **Vercel / multi-instance:** set Upstash Redis env vars so every serverless isolate shares state
+- **Default:** in-memory sessions + local JSONL applications (local + single-process Railway/Docker)
+- **Vercel / multi-instance:** set Upstash Redis env vars so every serverless isolate shares sessions **and** submitted applications
 
 | Target | Notes |
 |--------|--------|
@@ -184,8 +184,8 @@ Sessions, receipts, and duplicate cooldowns use a small KV layer (`src/store/kv.
 1. Deploy the repo to Vercel (root directory = this project).
 2. In Upstash: create Redis → copy REST URL + token into Vercel env.
 3. Set `MCP_PUBLIC_URL=https://your-app.vercel.app/mcp`.
-4. Optional: `WEBHOOK_URL` for Slack (JSONL admin inbox is not durable on serverless).
-5. Open the landing page, copy the MCP config into Cursor/Grock, run a full apply.
+4. Optional: `WEBHOOK_URL` for Slack.
+5. Open the landing page, copy the MCP config into Cursor, run a full apply — then check `/admin/applications`.
 
 Set `MCP_PUBLIC_URL` to your public `/mcp` URL so the landing page copies the right client config.
 
@@ -199,7 +199,7 @@ docker run --rm -p 8787:8787 -e WEBHOOK_URL -e MCP_PUBLIC_URL hire-mcp
 - TypeScript + Hono
 - `@modelcontextprotocol/server` + `@modelcontextprotocol/hono`
 - Streamable HTTP (stateless transport; application state keyed by `session_id`)
-- Pluggable KV (memory or Upstash Redis) for sessions / receipts / duplicates
+- Pluggable KV (memory or Upstash Redis) for sessions / receipts / duplicates / admin applications
 - Zod v4 validation
 - Local Markdown + private JSON loaders
 

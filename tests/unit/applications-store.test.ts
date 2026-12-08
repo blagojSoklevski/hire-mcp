@@ -14,20 +14,26 @@ describe("applications store", () => {
   let previousPath: string | undefined;
   let storePath: string;
 
+  let previousKv: string | undefined;
+
   beforeEach(() => {
     dir = mkdtempSync(path.join(tmpdir(), "hire-mcp-apps-"));
     storePath = path.join(dir, "applications.jsonl");
     previousPath = process.env.APPLICATIONS_LOG_PATH;
+    previousKv = process.env.HIRE_MCP_KV;
     process.env.APPLICATIONS_LOG_PATH = storePath;
+    process.env.HIRE_MCP_KV = "memory";
   });
 
   afterEach(() => {
     if (previousPath === undefined) delete process.env.APPLICATIONS_LOG_PATH;
     else process.env.APPLICATIONS_LOG_PATH = previousPath;
+    if (previousKv === undefined) delete process.env.HIRE_MCP_KV;
+    else process.env.HIRE_MCP_KV = previousKv;
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("appends, normalizes legacy rows, and updates status/notes", () => {
+  it("appends, normalizes legacy rows, and updates status/notes", async () => {
     writeFileSync(
       storePath,
       `${JSON.stringify({
@@ -47,7 +53,7 @@ describe("applications store", () => {
       "utf8",
     );
 
-    appendStoredApplication({
+    await appendStoredApplication({
       receipt_id: "app_new",
       submitted_at: "2026-01-02T10:00:00.000Z",
       company: "Northbeam",
@@ -66,7 +72,7 @@ describe("applications store", () => {
       notes: "promising",
     });
 
-    const listed = listStoredApplications();
+    const listed = await listStoredApplications();
     expect(listed.map((a) => a.receipt_id)).toEqual(["app_new", "app_old"]);
     expect(listed[1]).toMatchObject({
       receipt_id: "app_old",
@@ -76,23 +82,23 @@ describe("applications store", () => {
       status_updated_at: "2026-01-01T10:00:00.000Z",
     });
 
-    expect(updateStoredApplicationStatus("app_old", "interview")).toEqual({ ok: true });
-    expect(updateStoredApplicationStatus("missing", "hired")).toEqual({
+    expect(await updateStoredApplicationStatus("app_old", "interview")).toEqual({ ok: true });
+    expect(await updateStoredApplicationStatus("missing", "hired")).toEqual({
       ok: false,
       error: "Unknown receipt_id: missing",
     });
-    expect(updateStoredApplicationStatus("app_old", "nope" as "hired")).toEqual({
+    expect(await updateStoredApplicationStatus("app_old", "nope" as "hired")).toEqual({
       ok: false,
       error: "Invalid status: nope",
     });
 
-    expect(updateStoredApplicationNotes("app_new", "schedule screen")).toEqual({ ok: true });
-    expect(updateStoredApplicationNotes("missing", "x")).toEqual({
+    expect(await updateStoredApplicationNotes("app_new", "schedule screen")).toEqual({ ok: true });
+    expect(await updateStoredApplicationNotes("missing", "x")).toEqual({
       ok: false,
       error: "Unknown receipt_id: missing",
     });
 
-    const after = listStoredApplications();
+    const after = await listStoredApplications();
     expect(after.find((a) => a.receipt_id === "app_old")?.status).toBe("interview");
     expect(after.find((a) => a.receipt_id === "app_new")?.notes).toBe("schedule screen");
   });

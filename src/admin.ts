@@ -2,7 +2,7 @@ import { loadCompanyConfig } from "./loaders/company.js";
 import { loadJobs } from "./loaders/jobs.js";
 import { renderMarkdownSafe } from "./markdown.js";
 import {
-  applicationsStorePath,
+  applicationsStoreLabel,
   applicationStatuses,
   listStoredApplications,
 } from "./store/applications.js";
@@ -37,11 +37,11 @@ function previewText(value: string, max = 96): string {
   return `${clean.slice(0, max - 1)}…`;
 }
 
-export function getAdminApplicationsPayload(): AdminApplication[] {
+export async function getAdminApplicationsPayload(): Promise<AdminApplication[]> {
   const roles = loadJobs();
   const byId = new Map(roles.map((role) => [role.id, role]));
 
-  return listStoredApplications().map((app) => {
+  return (await listStoredApplications()).map((app) => {
     const role = byId.get(app.role_id);
     const prompts = new Map((role?.screening_questions ?? []).map((q) => [q.id, q.prompt]));
     return {
@@ -71,10 +71,10 @@ function buildStatusCounts(apps: AdminApplication[], statuses: ApplicationReview
   return counts;
 }
 
-export function renderApplicationsAdmin(): string {
+export async function renderApplicationsAdmin(): Promise<string> {
   const company = loadCompanyConfig();
-  const applications = getAdminApplicationsPayload();
-  const filePath = applicationsStorePath();
+  const applications = await getAdminApplicationsPayload();
+  const filePath = applicationsStoreLabel();
   const statuses = applicationStatuses();
   const roleOptions = buildRoleOptions(applications);
   const counts = buildStatusCounts(applications, statuses);

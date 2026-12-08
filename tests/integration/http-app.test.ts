@@ -48,7 +48,7 @@ describe("HTTP app", () => {
   });
 
   it("serves health, landing, and admin JSON", async () => {
-    appendStoredApplication({
+    await appendStoredApplication({
       receipt_id: "app_http_1",
       submitted_at: "2026-01-01T10:00:00.000Z",
       company: "Northbeam Studio",
@@ -88,7 +88,7 @@ describe("HTTP app", () => {
   });
 
   it("updates admin status/notes and validates bad requests", async () => {
-    appendStoredApplication({
+    await appendStoredApplication({
       receipt_id: "app_http_2",
       submitted_at: "2026-01-01T11:00:00.000Z",
       company: "Northbeam Studio",

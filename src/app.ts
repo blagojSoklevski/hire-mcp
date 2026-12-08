@@ -42,9 +42,9 @@ export function createApp() {
     c.json({ ok: true, service: "hire-mcp", kv: kvBackendName() }),
   );
 
-  app.get("/admin/applications", (c) => c.html(renderApplicationsAdmin()));
+  app.get("/admin/applications", async (c) => c.html(await renderApplicationsAdmin()));
 
-  app.get("/admin/applications.json", (c) => c.json(getAdminApplicationsPayload()));
+  app.get("/admin/applications.json", async (c) => c.json(await getAdminApplicationsPayload()));
 
   app.post("/admin/applications/status.json", async (c) => {
     const form = await c.req.formData();
@@ -55,7 +55,7 @@ export function createApp() {
       return c.json({ ok: false, error: "Invalid status update request" }, 400);
     }
 
-    const updated = updateStoredApplicationStatus(receiptId, status);
+    const updated = await updateStoredApplicationStatus(receiptId, status);
     if (!updated.ok) {
       return c.json({ ok: false, error: updated.error }, 400);
     }
@@ -75,7 +75,7 @@ export function createApp() {
       return c.json({ ok: false, error: "Notes too long (max 5000)" }, 400);
     }
 
-    const updated = updateStoredApplicationNotes(receiptId, notes);
+    const updated = await updateStoredApplicationNotes(receiptId, notes);
     if (!updated.ok) {
       return c.json({ ok: false, error: updated.error }, 400);
     }
@@ -92,7 +92,7 @@ export function createApp() {
       return c.text("Invalid status update request", 400);
     }
 
-    const updated = updateStoredApplicationStatus(receiptId, status);
+    const updated = await updateStoredApplicationStatus(receiptId, status);
     if (!updated.ok) {
       return c.text(updated.error, 400);
     }
