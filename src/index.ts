@@ -7,9 +7,11 @@ import { kvBackendName } from "./store/kv.js";
 
 const app = createApp();
 
+const onVercel = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+
 // Vercel/Hono serverless imports this module and uses the default export.
 // Only bind a local port when running as a long-lived Node process.
-if (!process.env.VERCEL) {
+if (!onVercel) {
   const port = Number(process.env.PORT ?? 8787);
   const company = loadCompanyConfig();
   const roles = loadJobs().filter((r) => r.status === "open");

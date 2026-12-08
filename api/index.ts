@@ -1,4 +1,19 @@
 export default async function handler(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  const path = url.pathname;
+
+  // Prove which entry is live without importing the app graph.
+  if (path === "/health" || path === "/api/health") {
+    return Response.json({
+      ok: true,
+      service: "hire-mcp",
+      entry: "api/index.ts",
+      commit: "487c0be+",
+      vercel: Boolean(process.env.VERCEL),
+      node: process.version,
+    });
+  }
+
   try {
     const { createApp } = await import("../src/app.js");
     return await createApp().fetch(request);
@@ -12,6 +27,7 @@ export default async function handler(request: Request): Promise<Response> {
           ok: false,
           error: message,
           stack,
+          entry: "api/index.ts",
           vercel: Boolean(process.env.VERCEL),
           node: process.version,
         },
