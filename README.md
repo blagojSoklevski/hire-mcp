@@ -2,6 +2,22 @@
 
 **Self-hosted hiring intake over MCP.** Candidates apply from Claude Desktop, Cursor, or any MCP client. You run a deterministic HTTP service — **zero LLM cost on the employer side**.
 
+[![Live demo](https://img.shields.io/badge/live_demo-hire--mcp.vercel.app-black?style=flat-square)](https://hire-mcp.vercel.app)
+[![MCP endpoint](https://img.shields.io/badge/MCP-hire--mcp.vercel.app%2Fmcp-0A7EA4?style=flat-square)](https://hire-mcp.vercel.app/mcp)
+[![Admin inbox](https://img.shields.io/badge/admin-applications-6B7280?style=flat-square)](https://hire-mcp.vercel.app/admin/applications)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](./LICENSE)
+
+### Try the live demo
+
+| | |
+|---|---|
+| **Careers landing** | https://hire-mcp.vercel.app |
+| **MCP endpoint** (paste into Cursor / Claude) | https://hire-mcp.vercel.app/mcp |
+| **Admin inbox** | https://hire-mcp.vercel.app/admin/applications |
+| **Health** | https://hire-mcp.vercel.app/health |
+
+Open the landing page → copy the MCP config → connect your client → apply in chat → refresh the admin inbox.
+
 ![hire-mcp demo — apply in chat, then review the Markdown CV preview in the admin inbox](docs/demo.gif)
 
 > Not a candidate auto-apply bot, paid ATS wrapper, or agent marketplace. This is an MIT **employer intake** template you white-label and host yourself.
@@ -47,9 +63,15 @@ npm run test:smoke       # manual end-to-end MCP smoke
 - Admin inbox: http://localhost:8787/admin/applications
 - MCP endpoint: http://localhost:8787/mcp
 
-### Live demo
+### Live demo (no install)
 
-**https://hire-mcp.vercel.app** — landing + copy-paste MCP config → `https://hire-mcp.vercel.app/mcp`
+Skip local setup and hit the hosted Northbeam demo:
+
+| Link | URL |
+|------|-----|
+| Landing + copy-paste config | [hire-mcp.vercel.app](https://hire-mcp.vercel.app) |
+| MCP URL for Cursor / Claude Desktop | `https://hire-mcp.vercel.app/mcp` |
+| Admin inbox (see submitted apps) | [hire-mcp.vercel.app/admin/applications](https://hire-mcp.vercel.app/admin/applications) |
 
 ```json
 {
@@ -61,7 +83,11 @@ npm run test:smoke       # manual end-to-end MCP smoke
 }
 ```
 
-Free Vercel + Upstash demo (shared state across serverless isolates). For your own deploy, set `MCP_PUBLIC_URL` to your public `/mcp` URL so the landing page shows the right client config.
+1. Add the JSON above to Cursor / Claude Desktop MCP settings.
+2. Start a **new** chat and ask it to list open roles and help you apply.
+3. Open the [admin inbox](https://hire-mcp.vercel.app/admin/applications) to review the submission.
+
+Free Vercel + Upstash demo (sessions and applications share Redis across serverless isolates). For your own deploy, set `MCP_PUBLIC_URL` to your public `/mcp` URL so the landing page shows the right client config.
 
 ## White-label setup
 
@@ -135,7 +161,7 @@ Every follow-up tool requires `session_id`. Concurrent candidates each get their
 
 After `submit_application`:
 
-1. **Admin inbox:** open `/admin/applications` in the browser (auto-refreshes every 5s)
+1. **Admin inbox:** open `/admin/applications` in the browser (auto-refreshes every 5s) — live demo: https://hire-mcp.vercel.app/admin/applications
 2. **Store:** local `data/applications.jsonl` by default; **Upstash Redis** when `UPSTASH_*` is set (Vercel)
 3. **Console:** logged on the server / MCP process stderr
 4. **Slack/Discord:** if `WEBHOOK_URL` is set
