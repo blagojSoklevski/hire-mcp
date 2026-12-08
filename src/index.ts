@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { serve } from "@hono/node-server";
+// Vercel's Hono builder requires a direct `hono` import to detect the entrypoint.
+import { Hono } from "hono";
 import { createApp } from "./app.js";
 import { loadCompanyConfig } from "./loaders/company.js";
 import { loadJobs } from "./loaders/jobs.js";
 import { kvBackendName } from "./store/kv.js";
 
-const app = createApp();
+const app = createApp() as Hono;
 
 const onVercel = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
 
