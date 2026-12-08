@@ -49,11 +49,19 @@ npm run test:smoke       # manual end-to-end MCP smoke
 
 ### Live demo
 
-**Repo:** https://github.com/blagojSoklevski/hire-mcp
+**https://hire-mcp.vercel.app** — landing + copy-paste MCP config → `https://hire-mcp.vercel.app/mcp`
 
-Once deployed, set `MCP_PUBLIC_URL` to your public `/mcp` URL. The landing page will show the exact client config to paste.
+```json
+{
+  "mcpServers": {
+    "northbeam": {
+      "url": "https://hire-mcp.vercel.app/mcp"
+    }
+  }
+}
+```
 
-<!-- Update after deploy: https://YOUR_DEMO_URL -->
+Free Vercel + Upstash demo (shared state across serverless isolates). For your own deploy, set `MCP_PUBLIC_URL` to your public `/mcp` URL so the landing page shows the right client config.
 
 ## White-label setup
 
