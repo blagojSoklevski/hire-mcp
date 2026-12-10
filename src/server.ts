@@ -242,7 +242,8 @@ export function createHireMcpServer(): McpServer {
           {
             ok: false,
             issues: result.issues,
-            duplicate: result.duplicate ?? null,
+            // Do not leak internal receipt ids on duplicate collisions.
+            duplicate: result.duplicate ? true : null,
           },
           true,
         );

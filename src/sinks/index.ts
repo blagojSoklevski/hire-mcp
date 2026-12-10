@@ -1,10 +1,11 @@
 import type { SinkResult } from "../types.js";
 import { consoleSink } from "./console.js";
+import { emailSink } from "./email.js";
 import { fileSink } from "./file.js";
 import type { ApplicationSink, SinkContext } from "./types.js";
 import { webhookSink } from "./webhook.js";
 
-const sinks: ApplicationSink[] = [consoleSink, fileSink, webhookSink];
+const sinks: ApplicationSink[] = [consoleSink, fileSink, webhookSink, emailSink];
 
 export async function deliverApplication(ctx: SinkContext): Promise<SinkResult[]> {
   const active = sinks.filter((s) => s.enabled());

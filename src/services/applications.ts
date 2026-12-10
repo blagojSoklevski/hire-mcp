@@ -1,12 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { findRecentDuplicate, rememberSubmission } from "../middleware/duplicates.js";
+import { tryClaimSubmission } from "../middleware/duplicates.js";
 import { loadCompanyConfig } from "../loaders/company.js";
 import { getRoleById } from "../loaders/jobs.js";
 import type { ApplicationPayloadInput } from "../schemas.js";
 import { deliverApplication } from "../sinks/index.js";
+import {
+  appendStoredApplication,
+  getStoredApplication,
+} from "../store/applications.js";
 import { findReceipt, saveReceipt } from "../store/receipts.js";
 import { clearSession } from "../store/sessions.js";
-import type { SubmissionReceipt } from "../types.js";
+import type { StoredApplication, SubmissionReceipt } from "../types.js";
 import { buildPayloadFromSession } from "./sessions.js";
 
 export interface ValidationIssue {
@@ -117,30 +121,77 @@ export async function submitApplication(
   const role = getRoleById(normalized.role_id)!;
   const company = loadCompanyConfig();
   const cooldownMs = Number(process.env.DUPLICATE_COOLDOWN_MS ?? 24 * 60 * 60 * 1000);
-  const duplicate = await findRecentDuplicate(normalized.email, normalized.role_id);
-  if (duplicate) {
+
+  const receiptId = `app_${randomUUID()}`;
+  const claimed = await tryClaimSubmission(
+    normalized.email,
+    normalized.role_id,
+    receiptId,
+    cooldownMs,
+  );
+  if (!claimed.ok) {
     return {
       ok: false,
       issues: [
         {
           field: "email",
-          message: `A recent application for this role already exists (receipt ${duplicate.receiptId}).`,
+          message: "A recent application for this role already exists. Try again later or contact the hiring team.",
         },
       ],
-      duplicate: { receipt_id: duplicate.receiptId },
+      // Internal only — not exposed in MCP tool result text by server.ts when generic.
+      duplicate: { receipt_id: claimed.existingReceiptId },
+    };
+  }
+
+  const submittedAt = new Date().toISOString();
+  const storeRecord: StoredApplication = {
+    receipt_id: receiptId,
+    submitted_at: submittedAt,
+    company: company.name,
+    role_id: role.id,
+    role_title: role.title,
+    full_name: normalized.full_name,
+    email: normalized.email,
+    links: normalized.links,
+    summary: normalized.summary,
+    cv_markdown: normalized.cv_markdown,
+    answers: normalized.answers,
+    challenge_response: normalized.challenge_response ?? null,
+    consent_accepted: true,
+    consented_at: submittedAt,
+    privacy_policy_url: company.privacyPolicyUrl,
+    retention_days: company.retentionDays,
+    status: "new",
+    status_updated_at: submittedAt,
+    notes: "",
+  };
+
+  try {
+    await appendStoredApplication(storeRecord);
+  } catch (err) {
+    // Release cooldown claim so the candidate can retry.
+    const { releaseSubmissionClaim } = await import("../middleware/duplicates.js");
+    await releaseSubmissionClaim(normalized.email, normalized.role_id);
+    return {
+      ok: false,
+      issues: [
+        {
+          field: "store",
+          message: `Could not save your application (${err instanceof Error ? err.message : String(err)}). Please try submit_application again.`,
+        },
+      ],
     };
   }
 
   const receipt: SubmissionReceipt = {
-    receipt_id: `app_${randomUUID()}`,
+    receipt_id: receiptId,
     role_id: role.id,
     email: normalized.email,
-    submitted_at: new Date().toISOString(),
+    submitted_at: submittedAt,
     next_steps: `We received your application for ${role.title}. The team reviews submissions at ${company.hiringEmail}. Typical response time is covered in company://hiring-process. Data retention: ${company.retentionDays} days per ${company.privacyPolicyUrl}.`,
   };
 
   await saveReceipt(receipt);
-  await rememberSubmission(normalized.email, normalized.role_id, receipt.receipt_id, cooldownMs);
   await clearSession(sessionId);
 
   const sinks = await deliverApplication({
@@ -161,11 +212,13 @@ export async function checkStatus(receiptId: string, email: string) {
       message: "No matching receipt for that id + email pair.",
     };
   }
+
+  const stored = await getStoredApplication(receiptId);
   return {
     found: true as const,
     receipt_id: receipt.receipt_id,
     role_id: receipt.role_id,
     submitted_at: receipt.submitted_at,
-    status: "received",
+    status: stored?.status ?? "received",
   };
 }

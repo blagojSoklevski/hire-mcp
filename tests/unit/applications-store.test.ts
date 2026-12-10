@@ -1,13 +1,14 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   appendStoredApplication,
   listStoredApplications,
   updateStoredApplicationNotes,
   updateStoredApplicationStatus,
 } from "../../src/store/applications.js";
+import { __resetKvForTests, getKvStore } from "../../src/store/kv.js";
 
 describe("applications store", () => {
   let dir: string;
@@ -101,5 +102,44 @@ describe("applications store", () => {
     const after = await listStoredApplications();
     expect(after.find((a) => a.receipt_id === "app_old")?.status).toBe("interview");
     expect(after.find((a) => a.receipt_id === "app_new")?.notes).toBe("schedule screen");
+  });
+
+  it("skips corrupt JSONL lines instead of failing the list", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    writeFileSync(
+      storePath,
+      `${JSON.stringify({
+        receipt_id: "app_ok",
+        submitted_at: "2026-01-01T10:00:00.000Z",
+        company: "Northbeam",
+        role_id: "senior-fullstack",
+        role_title: "Senior Fullstack Engineer",
+        full_name: "Ok",
+        email: "ok@example.com",
+        links: [],
+        summary: "ok",
+        answers: [],
+        challenge_response: null,
+        consent_accepted: true,
+      })}\n{"receipt_id": "broken"\n`,
+      "utf8",
+    );
+    const listed = await listStoredApplications();
+    expect(listed.map((a) => a.receipt_id)).toEqual(["app_ok"]);
+  });
+
+  it("keeps concurrent per-key index appends without dropping ids", async () => {
+    await __resetKvForTests();
+    const kv = getKvStore();
+    await Promise.all(
+      Array.from({ length: 20 }, async (_, i) => {
+        const id = `app_c_${i}`;
+        await kv.setJson(`hire:app:${id}`, { receipt_id: id });
+        await kv.listPush("hire:app-index", id);
+      }),
+    );
+    const ids = await kv.listRange("hire:app-index");
+    expect(ids).toHaveLength(20);
+    expect(new Set(ids).size).toBe(20);
   });
 });

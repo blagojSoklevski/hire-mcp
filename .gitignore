@@ -10,3 +10,8 @@ coverage/
 data/applications.jsonl
 docs/frames/
 .cursor/
+# Real screening questions stay local — start from examples/questions/
+private/questions/*.json
+!private/questions/.gitkeep
+api/vendor/private/questions/*.json
+!api/vendor/private/questions/.gitkeep

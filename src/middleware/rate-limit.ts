@@ -1,3 +1,5 @@
+import { getKvStore, kvBackendName } from "../store/kv.js";
+
 interface Bucket {
   count: number;
   resetAt: number;
@@ -31,10 +33,40 @@ export function checkRateLimit(
   return { ok: true };
 }
 
+/**
+ * Shared rate limit: Upstash counters when KV is upstash, otherwise in-memory.
+ * Window is approximated with key TTL = windowMs.
+ */
+export async function checkRateLimitAsync(
+  key: string,
+  { windowMs = 60_000, max = 30 }: RateLimitOptions = {},
+): Promise<{ ok: true } | { ok: false; retryAfterSec: number }> {
+  if (kvBackendName() !== "upstash") {
+    return checkRateLimit(key, { windowMs, max });
+  }
+
+  const ttlSeconds = Math.max(1, Math.ceil(windowMs / 1000));
+  const redisKey = `hire:ratelimit:${key}`;
+  const count = await getKvStore().incr(redisKey, ttlSeconds);
+  if (count > max) {
+    return { ok: false, retryAfterSec: ttlSeconds };
+  }
+  return { ok: true };
+}
+
+export function trustProxyEnabled(): boolean {
+  const value = process.env.TRUST_PROXY?.trim().toLowerCase();
+  return value === "1" || value === "true" || value === "yes";
+}
+
 export function clientIpFromHeaders(headers: Headers, fallback = "unknown"): string {
-  const forwarded = headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]?.trim() || fallback;
-  return headers.get("cf-connecting-ip") ?? headers.get("x-real-ip") ?? fallback;
+  if (trustProxyEnabled()) {
+    const forwarded = headers.get("x-forwarded-for");
+    if (forwarded) return forwarded.split(",")[0]?.trim() || fallback;
+    return headers.get("cf-connecting-ip") ?? headers.get("x-real-ip") ?? fallback;
+  }
+  // Without TRUST_PROXY, ignore spoofable forwarded headers.
+  return headers.get("cf-connecting-ip") ?? fallback;
 }
 
 /** Test helper — do not use in production paths. */

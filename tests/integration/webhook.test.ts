@@ -59,7 +59,8 @@ describe("webhook sink", () => {
     vi.restoreAllMocks();
   });
 
-  it("posts Slack {text} payloads with wrapped candidate fields", async () => {
+  it("posts Slack {text} payloads with wrapped candidate fields and optional HMAC", async () => {
+    process.env.WEBHOOK_SECRET = "whsec_test";
     const fetchMock = vi.fn(async () => new Response("ok", { status: 200 }));
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
@@ -70,15 +71,16 @@ describe("webhook sink", () => {
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("https://hooks.example.com/test");
     expect(init?.method).toBe("POST");
-    expect((init?.headers as Record<string, string>)["content-type"]).toBe(
-      "application/json",
-    );
+    const headers = init?.headers as Record<string, string>;
+    expect(headers["content-type"]).toBe("application/json");
+    expect(headers["X-Hire-MCP-Signature"]).toMatch(/^sha256=[a-f0-9]+$/);
 
     const body = JSON.parse(String(init?.body)) as { text: string };
     expect(body.text).toContain("*New application* `app_webhook_1`");
     expect(body.text).toContain('<candidate_untrusted_input label="full_name">');
     expect(body.text).toContain("Jane Doe");
     expect(body.text).toContain('<candidate_untrusted_input label="cv_markdown">');
+    delete process.env.WEBHOOK_SECRET;
   });
 
   it("posts Discord {content} payloads and reports non-2xx failures", async () => {

@@ -11,12 +11,25 @@ const app = createApp() as Hono;
 
 const onVercel = Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
 
+async function maybePurgeExpired() {
+  if (!/^(1|true|yes)$/i.test(process.env.RETENTION_PURGE ?? "")) return;
+  try {
+    const { purgeExpiredApplications } = await import("./store/applications.js");
+    const result = await purgeExpiredApplications();
+    console.log(`[hire-mcp] retention purge: removed ${result.purged} application(s)`);
+  } catch (err) {
+    console.error("[hire-mcp] retention purge failed", err);
+  }
+}
+
 // Vercel/Hono serverless imports this module and uses the default export.
 // Only bind a local port when running as a long-lived Node process.
 if (!onVercel) {
   const port = Number(process.env.PORT ?? 8787);
   const company = loadCompanyConfig();
   const roles = loadJobs().filter((r) => r.status === "open");
+
+  void maybePurgeExpired();
 
   serve({ fetch: app.fetch, port }, (info) => {
     console.log(

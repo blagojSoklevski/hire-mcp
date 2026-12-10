@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 import { embeddedJobs, embeddedQuestions } from "../embedded-content.js";
-import { JOBS_DIR, PRIVATE_QUESTIONS_DIR } from "../paths.js";
+import { EXAMPLES_QUESTIONS_DIR, JOBS_DIR, PRIVATE_QUESTIONS_DIR } from "../paths.js";
 import type { JobRole, ScreeningQuestion, RoleChallenge } from "../types.js";
 
 let cached: JobRole[] | null = null;
@@ -26,22 +26,32 @@ function asChallenge(value: unknown): RoleChallenge | undefined {
   return { title: c.title, prompt: c.prompt };
 }
 
+function readAssessmentFile(file: string): {
+  screening_questions: ScreeningQuestion[];
+  challenge?: RoleChallenge;
+} | null {
+  try {
+    if (!existsSync(file)) return null;
+    const data = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+    return {
+      screening_questions: asQuestions(data.screening_questions),
+      challenge: asChallenge(data.challenge),
+    };
+  } catch {
+    return null;
+  }
+}
+
 function loadPrivateAssessment(roleId: string): {
   screening_questions: ScreeningQuestion[];
   challenge?: RoleChallenge;
 } {
-  const file = path.join(PRIVATE_QUESTIONS_DIR, `${roleId}.json`);
-  try {
-    if (existsSync(file)) {
-      const data = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
-      return {
-        screening_questions: asQuestions(data.screening_questions),
-        challenge: asChallenge(data.challenge),
-      };
-    }
-  } catch {
-    // fall through to embedded
-  }
+  // Prefer deploy-local private questions, then tracked examples, then embedded bundle.
+  const fromPrivate = readAssessmentFile(path.join(PRIVATE_QUESTIONS_DIR, `${roleId}.json`));
+  if (fromPrivate) return fromPrivate;
+
+  const fromExamples = readAssessmentFile(path.join(EXAMPLES_QUESTIONS_DIR, `${roleId}.json`));
+  if (fromExamples) return fromExamples;
 
   const embedded = embeddedQuestions[roleId as keyof typeof embeddedQuestions] as
     | Record<string, unknown>

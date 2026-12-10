@@ -31,6 +31,7 @@ describe("HTTP app", () => {
     __resetRateLimitForTests();
     previousMax = process.env.RATE_LIMIT_MAX;
     previousWindow = process.env.RATE_LIMIT_WINDOW_MS;
+    process.env.DEMO_MODE = "1";
 
     const roles = [makeRole()];
     mockedLoadJobs.mockReturnValue(roles);
@@ -45,6 +46,9 @@ describe("HTTP app", () => {
     else process.env.RATE_LIMIT_MAX = previousMax;
     if (previousWindow === undefined) delete process.env.RATE_LIMIT_WINDOW_MS;
     else process.env.RATE_LIMIT_WINDOW_MS = previousWindow;
+    delete process.env.TRUST_PROXY;
+    delete process.env.DEMO_MODE;
+    delete process.env.ADMIN_TOKEN;
   });
 
   it("serves health, landing, and admin JSON", async () => {
@@ -159,6 +163,8 @@ describe("HTTP app", () => {
   it("rate-limits /mcp", async () => {
     process.env.RATE_LIMIT_MAX = "1";
     process.env.RATE_LIMIT_WINDOW_MS = "60000";
+    process.env.TRUST_PROXY = "1";
+    process.env.DEMO_MODE = "1";
     __resetRateLimitForTests();
 
     const app = createApp();

@@ -8,6 +8,12 @@ export interface CompanyConfig {
   retentionDays: number;
   timezone: string;
   departments: string[];
+  /** Optional logo URL for the careers landing page. */
+  logoUrl?: string;
+  /** Optional CSS color (e.g. #0f5c4c) for landing accent. */
+  accentColor?: string;
+  /** Optional short blurb under the tagline. */
+  applyBlurb?: string;
 }
 
 export interface ScreeningQuestion {
@@ -80,7 +86,8 @@ export type ApplicationReviewStatus =
   | "reviewing"
   | "interview"
   | "rejected"
-  | "hired";
+  | "hired"
+  | "archived";
 
 export interface StoredApplication {
   receipt_id: string;
@@ -97,6 +104,12 @@ export interface StoredApplication {
   answers: ApplicationAnswer[];
   challenge_response: string | null;
   consent_accepted: true;
+  /** ISO timestamp when consent was recorded (empty on legacy rows). */
+  consented_at: string;
+  /** Privacy policy URL shown at consent time. */
+  privacy_policy_url: string;
+  /** Retention days promised at consent time. */
+  retention_days: number;
   status: ApplicationReviewStatus;
   status_updated_at: string;
   notes: string;

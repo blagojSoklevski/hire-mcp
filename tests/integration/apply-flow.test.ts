@@ -88,7 +88,7 @@ describe("MCP apply flow", () => {
         found: true,
         receipt_id: submitted.receipt_id,
         role_id: "senior-fullstack",
-        status: "received",
+        status: "new",
       });
     } finally {
       await client.close();
@@ -187,9 +187,8 @@ describe("MCP apply flow", () => {
         session_id: sessionId,
       });
       expect(duplicate.ok).toBe(false);
-      expect(duplicate.duplicate).toMatchObject({
-        receipt_id: expect.any(String),
-      });
+      expect(duplicate.duplicate).toBe(true);
+      expect(JSON.stringify(duplicate.issues)).not.toMatch(/app_/);
 
       const started = await callTool(second.client, "start_application", {
         role_id: "product-designer",

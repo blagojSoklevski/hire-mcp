@@ -1,3 +1,4 @@
+import { isDemoMode, adminTokenConfigured } from "./middleware/admin-auth.js";
 import { loadCompanyConfig } from "./loaders/company.js";
 import { getOpenRoles } from "./loaders/jobs.js";
 
@@ -17,24 +18,19 @@ export function renderLandingPage(requestUrl: URL): string {
     `${requestUrl.origin}/mcp`;
   const roles = getOpenRoles();
   const starterPrompt = `Connect to the ${company.name} hiring MCP and help me apply. Start by listing open roles, then walk me through the apply-for-role workflow.`;
+  const accent = company.accentColor?.trim() || "#0f5c4c";
+  const blurb =
+    company.applyBlurb?.trim() ||
+    "Apply through your own AI assistant via MCP — or email us if you prefer.";
+  const showAdmin = isDemoMode() || adminTokenConfigured() || process.env.NODE_ENV !== "production";
 
-  const claudeDesktop = {
+  const mcpConfig = {
     mcpServers: {
       [slugify(company.name)]: {
         url: mcpUrl,
       },
     },
   };
-
-  // Grock = new primary client label (was Cursor — keep both so demos/docs stay recognizable)
-  const grockConfig = {
-    mcpServers: {
-      [slugify(company.name)]: {
-        url: mcpUrl,
-      },
-    },
-  };
-  const cursorConfigLegacy = grockConfig;
 
   const roleList = roles
     .map(
@@ -42,6 +38,10 @@ export function renderLandingPage(requestUrl: URL): string {
         `<li><strong>${escapeHtml(role.title)}</strong> — ${escapeHtml(role.location)} <code>${escapeHtml(role.id)}</code></li>`,
     )
     .join("\n");
+
+  const logo = company.logoUrl?.trim()
+    ? `<img class="logo" src="${escapeHtml(company.logoUrl)}" alt="${escapeHtml(company.name)} logo" />`
+    : "";
 
   return `<!doctype html>
 <html lang="en">
@@ -57,7 +57,7 @@ export function renderLandingPage(requestUrl: URL): string {
       --bg: #f3efe6;
       --ink: #1c1915;
       --muted: #5c564c;
-      --accent: #0f5c4c;
+      --accent: ${escapeHtml(accent)};
       --panel: rgba(255, 252, 245, 0.72);
       --line: rgba(28, 25, 21, 0.12);
       --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -70,7 +70,7 @@ export function renderLandingPage(requestUrl: URL): string {
       color: var(--ink);
       font-family: var(--body);
       background:
-        radial-gradient(1200px 600px at 10% -10%, #d9e7df 0%, transparent 55%),
+        radial-gradient(1200px 600px at 10% -10%, color-mix(in srgb, var(--accent) 18%, white) 0%, transparent 55%),
         radial-gradient(900px 500px at 100% 0%, #e7dcc8 0%, transparent 50%),
         linear-gradient(180deg, #f7f3ea 0%, #ebe4d7 100%);
       min-height: 100vh;
@@ -80,6 +80,7 @@ export function renderLandingPage(requestUrl: URL): string {
       margin: 0 auto;
       padding: 4.5rem 1.25rem 5rem;
     }
+    .logo { max-height: 48px; margin-bottom: 1rem; }
     .brand {
       font-family: var(--sans);
       font-size: clamp(2.8rem, 8vw, 4.8rem);
@@ -162,11 +163,16 @@ export function renderLandingPage(requestUrl: URL): string {
 </head>
 <body>
   <main>
+    ${logo}
     <h1 class="brand">${escapeHtml(company.name)}</h1>
-    <p class="lede">${escapeHtml(company.tagline)}. Apply through your own AI assistant via MCP — or email us if you prefer.</p>
+    <p class="lede">${escapeHtml(company.tagline)}. ${escapeHtml(blurb)}</p>
     <div class="actions">
       <button type="button" data-copy="${escapeHtml(starterPrompt)}">Copy starter prompt</button>
-      <a class="button secondary" href="/admin/applications">Open applications inbox</a>
+      ${
+        showAdmin
+          ? `<a class="button secondary" href="/admin/applications">${isDemoMode() ? "Open demo inbox" : "Open applications inbox"}</a>`
+          : ""
+      }
       <a class="button secondary" href="mailto:${escapeHtml(company.hiringEmail)}?subject=${encodeURIComponent("Job application")}">Email ${escapeHtml(company.hiringEmail)}</a>
     </div>
 
@@ -177,29 +183,11 @@ export function renderLandingPage(requestUrl: URL): string {
 
     <section>
       <div class="row">
-        <h2>Claude Desktop</h2>
-        <button class="secondary" type="button" data-copy='${escapeHtml(JSON.stringify(claudeDesktop, null, 2))}'>Copy JSON</button>
+        <h2>MCP clients (Cursor, Claude Desktop, and others)</h2>
+        <button class="secondary" type="button" data-copy='${escapeHtml(JSON.stringify(mcpConfig, null, 2))}'>Copy JSON</button>
       </div>
-      <p>Add this to your Claude Desktop MCP config, then restart Claude.</p>
-      <pre>${escapeHtml(JSON.stringify(claudeDesktop, null, 2))}</pre>
-    </section>
-
-    <section>
-      <div class="row">
-        <h2>Grock</h2>
-        <button class="secondary" type="button" data-copy='${escapeHtml(JSON.stringify(grockConfig, null, 2))}'>Copy JSON</button>
-      </div>
-      <p>Add under MCP servers in Grock settings (Streamable HTTP URL). <em>Formerly labeled Cursor</em> — same JSON works in Cursor too.</p>
-      <pre>${escapeHtml(JSON.stringify(grockConfig, null, 2))}</pre>
-    </section>
-
-    <section>
-      <div class="row">
-        <h2>Cursor <span style="font-size:0.65em;font-weight:500;color:var(--muted)">(legacy name)</span></h2>
-        <button class="secondary" type="button" data-copy='${escapeHtml(JSON.stringify(cursorConfigLegacy, null, 2))}'>Copy JSON</button>
-      </div>
-      <p>Same config as Grock. Kept here so older docs/screenshots that say “Cursor” still match.</p>
-      <pre>${escapeHtml(JSON.stringify(cursorConfigLegacy, null, 2))}</pre>
+      <p>Add this Streamable HTTP MCP config to your client, then start a new chat and ask it to list open roles.</p>
+      <pre>${escapeHtml(JSON.stringify(mcpConfig, null, 2))}</pre>
     </section>
 
     <section>

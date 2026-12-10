@@ -8,11 +8,14 @@
     "hire-mcp": "./dist/index.js"
   },
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "start": "node dist/index.js",
+    "dev": "tsx watch --env-file=.env src/index.ts",
+    "start": "node --env-file-if-exists=.env dist/index.js",
     "mcp": "tsx src/stdio.ts",
     "build": "node scripts/generate-embedded-content.mjs && tsc && node scripts/copy-bundled-assets.mjs",
     "typecheck": "tsc --noEmit",
+    "doctor": "node scripts/doctor.mjs",
+    "init:company": "node scripts/init-company.mjs",
+    "purge:expired": "tsx scripts/purge-expired.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:unit": "vitest run tests/unit",
@@ -42,7 +45,6 @@
   },
   "dependencies": {
     "@hono/node-server": "^1.19.0",
-    "@modelcontextprotocol/client": "^2.4.0",
     "@modelcontextprotocol/hono": "^2.0.2",
     "@modelcontextprotocol/server": "^2.4.0",
     "@upstash/redis": "^1.41.1",
@@ -51,6 +53,7 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
     "@types/node": "^22.0.0",
     "tsx": "^4.19.0",
     "typescript": "^5.8.0",

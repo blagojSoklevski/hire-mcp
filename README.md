@@ -13,7 +13,7 @@
 |---|---|
 | **Careers landing** | https://hire-mcp.vercel.app |
 | **MCP endpoint** (paste into Cursor / Claude) | https://hire-mcp.vercel.app/mcp |
-| **Admin inbox** | https://hire-mcp.vercel.app/admin/applications |
+| **Admin inbox** (demo mode — sample data only) | https://hire-mcp.vercel.app/admin/applications |
 | **Health** | https://hire-mcp.vercel.app/health |
 
 Open the landing page → copy the MCP config → connect your client → apply in chat → refresh the admin inbox.
@@ -26,17 +26,19 @@ Open the landing page → copy the MCP config → connect your client → apply 
 
 Hiring still dumps people into forms while their AI assistants sit unused. I wanted a concrete answer: **what if the careers page was an MCP server?** Companies keep control of roles, screening questions, and sinks (Slack / JSONL / webhooks). Candidates stay in the assistant they already trust. Building it end-to-end — sessions, validation, admin inbox, deploy paths — is the kind of product engineering I want to do for a living.
 
-## Quick start (3 steps)
-
-**1. Run it**
+## Quick start (local)
 
 ```bash
 npm install
 cp .env.example .env
+# For local exploration of the inbox without a token:
+echo 'DEMO_MODE=1' >> .env
+npm run init:company   # optional wizard to rewrite config/company.json
+npm run doctor         # soft warnings on placeholders
 npm run dev
 ```
 
-**2. Connect Cursor / Claude Desktop**
+Connect Cursor / Claude Desktop:
 
 ```json
 {
@@ -48,9 +50,7 @@ npm run dev
 }
 ```
 
-**3. Apply in chat**
-
-Reload the client, start a **new** chat, and ask it to list open roles and help you apply. Or run the automated suite / optional MCP smoke simulator:
+Reload the client, start a **new** chat, and ask it to list open roles and help you apply.
 
 ```bash
 npm test                 # unit + integration
@@ -63,40 +63,32 @@ npm run test:smoke       # manual end-to-end MCP smoke
 - Admin inbox: http://localhost:8787/admin/applications
 - MCP endpoint: http://localhost:8787/mcp
 
-### Live demo (no install)
+## Demo vs accepting real applications
 
-Skip local setup and hit the hosted Northbeam demo:
+| Mode | Env | Behavior |
+|------|-----|----------|
+| **Public demo** | `DEMO_MODE=1` | `/admin` is open. Fine for the hosted demo only. Banner warns “not for real applicants.” |
+| **Production** | `ADMIN_TOKEN=…` | `/admin` requires `Authorization: Bearer …`, `X-Admin-Token`, or `?admin_token=`. |
+| **Misconfigured prod** | neither, `NODE_ENV=production` | `/admin` returns 503 until you set one of the above. |
 
-| Link | URL |
-|------|-----|
-| Landing + copy-paste config | [hire-mcp.vercel.app](https://hire-mcp.vercel.app) |
-| MCP URL for Cursor / Claude Desktop | `https://hire-mcp.vercel.app/mcp` |
-| Admin inbox (see submitted apps) | [hire-mcp.vercel.app/admin/applications](https://hire-mcp.vercel.app/admin/applications) |
+Before go-live:
 
-```json
-{
-  "mcpServers": {
-    "northbeam": {
-      "url": "https://hire-mcp.vercel.app/mcp"
-    }
-  }
-}
+```bash
+npm run init:company -- --name "Acme" --email hiring@acme.com --privacy https://acme.com/privacy --careers https://acme.com/careers
+cp examples/questions/*.json private/questions/
+# edit jobs/ + config/culture/
+# set ADMIN_TOKEN, MCP_PUBLIC_URL, TRUST_PROXY=1 (on Vercel/Railway), optional WEBHOOK_URL / Resend
+npm run doctor -- --strict
 ```
-
-1. Add the JSON above to Cursor / Claude Desktop MCP settings.
-2. Start a **new** chat and ask it to list open roles and help you apply.
-3. Open the [admin inbox](https://hire-mcp.vercel.app/admin/applications) to review the submission.
-
-Free Vercel + Upstash demo (sessions and applications share Redis across serverless isolates). For your own deploy, set `MCP_PUBLIC_URL` to your public `/mcp` URL so the landing page shows the right client config.
 
 ## White-label setup
 
-1. Edit `config/company.json` — name, careers URL, hiring email, privacy policy, retention days.
+1. Edit `config/company.json` — name, careers URL, hiring email, privacy policy, retention days, optional `logoUrl` / `accentColor` / `applyBlurb`.
 2. Replace Markdown under `config/culture/`.
 3. Add one public Markdown file per role in `jobs/` (no screening questions in this file).
-4. Add screening questions + optional challenge in `private/questions/<role_id>.json`.
-5. Set `WEBHOOK_URL` for Slack/Discord (optional; console sink always logs).
-6. Set `MCP_PUBLIC_URL` to your public `/mcp` URL and deploy.
+4. Copy `examples/questions/<role_id>.json` → `private/questions/<role_id>.json` and edit. `private/questions/*.json` is gitignored so real questions stay out of the repo.
+5. Set sinks: `WEBHOOK_URL`, and/or `RESEND_API_KEY` + `EMAIL_FROM` (see [docs/SINKS.md](./docs/SINKS.md)).
+6. Set `MCP_PUBLIC_URL` to your public `/mcp` URL and deploy with `ADMIN_TOKEN` (not `DEMO_MODE`).
 
 ### Job frontmatter (public)
 
@@ -118,7 +110,7 @@ compensation: Optional band text
 
 ### Private questions
 
-`private/questions/senior-fullstack.json`:
+`private/questions/senior-fullstack.json` (from examples):
 
 ```json
 {
@@ -147,87 +139,67 @@ compensation: Optional band text
 | Tool | `abandon_application` | Cancel one session |
 | Tool | `preview_application` | Validate session draft |
 | Tool | `submit_application` | Submit completed session |
-| Tool | `check_application_status` | Receipt confirmation (no sensitive PII) |
+| Tool | `check_application_status` | Receipt + review status (no sensitive PII) |
 | Resource | `company://about` etc. | Culture docs |
 | Prompt | `apply-for-role` | Guided conversational apply workflow |
 
-**Apply flow:** `start_application` → keep `session_id` → basics → `provide_applicant_info` → **Markdown CV** via `get_next_question` / `provide_cv` → **one question at a time** via `get_next_question` / `answer_question` → preview → submit.
+**Apply flow:** `start_application` → keep `session_id` → basics → `provide_applicant_info` → **Markdown CV** via `get_next_question` / `provide_cv` → **one question at a time** → preview → submit.
 
-The admin inbox renders a live Markdown **preview** of each CV (plus a raw Markdown tab).
-
-Every follow-up tool requires `session_id`. Concurrent candidates each get their own session; they do not share a global “active application” slot. Idle sessions expire (`SESSION_TTL_MS`, default 6h).
+Every follow-up tool requires `session_id`. Idle sessions expire (`SESSION_TTL_MS`, default 6h).
 
 ## Where do applications go?
 
-After `submit_application`:
+After `submit_application` (store write succeeds first; then sinks):
 
-1. **Admin inbox:** open `/admin/applications` in the browser (auto-refreshes every 5s) — live demo: https://hire-mcp.vercel.app/admin/applications
-2. **Store:** local `data/applications.jsonl` by default; **Upstash Redis** when `UPSTASH_*` is set (Vercel)
-3. **Console:** logged on the server / MCP process stderr
-4. **Slack/Discord:** if `WEBHOOK_URL` is set
+1. **Admin inbox:** `/admin/applications` (CSV export, delete, mailto templates, status/notes)
+2. **Store:** local `data/applications.jsonl` by default; **Upstash Redis** (one key per application) when `UPSTASH_*` is set
+3. **Console / Slack / email:** see [docs/SINKS.md](./docs/SINKS.md)
 
-The admin page is a thin view over that store with inline status updates (`new`, `reviewing`, `interview`, `rejected`, `hired`).
-
-## Slack webhook (demo sink)
-
-1. In Slack: **Apps → Incoming Webhooks → Add to Slack** → choose a `#hiring` channel.
-2. Copy the webhook URL into `.env`:
-
-```bash
-WEBHOOK_URL=https://hooks.slack.com/services/...
-WEBHOOK_FORMAT=slack
-```
-
-3. Run `npm run test:smoke` — you should see a console log and a Slack message with delimited candidate fields.
-
-Discord: set `WEBHOOK_FORMAT=discord`.
+Consent is stored as `consented_at` + privacy URL + retention days. Run `npm run purge:expired` (or set `RETENTION_PURGE=1` on boot) to delete past-retention rows. Use admin Delete for right-to-erasure requests to `hiringEmail`.
 
 ## Security defaults
 
-- Per-IP rate limiting (in-memory)
-- Duplicate `(email + role_id)` cooldown (default 24h)
-- Strict Zod length/URL bounds
-- Candidate text wrapped in `<candidate_untrusted_input>` delimiters before sink delivery
+- Admin lock via `ADMIN_TOKEN` (or explicit `DEMO_MODE=1`)
+- Per-IP rate limiting (Upstash-backed when Redis is configured); set `TRUST_PROXY=1` behind Vercel/Railway
+- Atomic duplicate `(email + role_id)` cooldown (no receipt id leaked to other candidates)
+- Strict Zod length/URL bounds (http(s) links only)
+- Candidate text sanitized before webhook delivery; optional `WEBHOOK_SECRET` HMAC
 - Explicit `consent_accepted: true` + privacy policy URL + retention days
 - Human `mailto:` fallback on the landing page
 
 ## Deploy
 
-Sessions, receipts, duplicate cooldowns, and (on Upstash) the admin application inbox use a small KV layer (`src/store/kv.ts`):
-
-- **Default:** in-memory sessions + local JSONL applications (local + single-process Railway/Docker)
-- **Vercel / multi-instance:** set Upstash Redis env vars so every serverless isolate shares sessions **and** submitted applications
-
 | Target | Notes |
 |--------|--------|
-| **Railway / Docker** | Works out of the box with memory KV. `Dockerfile` copies `config/`, `jobs/`, and `private/`. |
-| Node | `npm run build && npm start` |
-| **Vercel** | Supported. Create a free [Upstash Redis](https://upstash.com) DB, then set `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` in the Vercel project. Also set `MCP_PUBLIC_URL`. |
-| Cloudflare Workers | Same Upstash env vars if you need shared session state. |
-
-### Vercel + Upstash checklist
-
-1. Deploy the repo to Vercel (root directory = this project).
-2. In Upstash: create Redis → copy REST URL + token into Vercel env.
-3. Set `MCP_PUBLIC_URL=https://your-app.vercel.app/mcp`.
-4. Optional: `WEBHOOK_URL` for Slack.
-5. Open the landing page, copy the MCP config into Cursor, run a full apply — then check `/admin/applications`.
-
-Set `MCP_PUBLIC_URL` to your public `/mcp` URL so the landing page copies the right client config.
+| **Railway / Docker** | Works with memory KV. Mount a volume on `/app/data` for JSONL. Set `ADMIN_TOKEN`. |
+| Node | `npm run build && npm start` (loads `.env` when present) |
+| **Vercel** | Set Upstash Redis + `MCP_PUBLIC_URL` + `ADMIN_TOKEN` + `TRUST_PROXY=1`. Use `DEMO_MODE=1` only for a public demo. |
+| Cloudflare Workers | **Experimental / not supported** in this release (Node filesystem loaders). |
 
 ```bash
 docker build -t hire-mcp .
-docker run --rm -p 8787:8787 -e WEBHOOK_URL -e MCP_PUBLIC_URL hire-mcp
+docker run --rm -p 8787:8787 \
+  -e ADMIN_TOKEN -e MCP_PUBLIC_URL -e WEBHOOK_URL \
+  -v hire-data:/app/data \
+  hire-mcp
 ```
+
+### Vercel + Upstash checklist
+
+1. Deploy the repo to Vercel.
+2. Create Upstash Redis → set `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`.
+3. Set `MCP_PUBLIC_URL`, `ADMIN_TOKEN` (or `DEMO_MODE=1` for demo only), `TRUST_PROXY=1`.
+4. Optional: `WEBHOOK_URL`, Resend keys.
+5. `npm run doctor -- --strict` locally against the same env values.
 
 ## Stack
 
 - TypeScript + Hono
 - `@modelcontextprotocol/server` + `@modelcontextprotocol/hono`
 - Streamable HTTP (stateless transport; application state keyed by `session_id`)
-- Pluggable KV (memory or Upstash Redis) for sessions / receipts / duplicates / admin applications
+- Pluggable KV (memory or Upstash Redis)
 - Zod v4 validation
-- Local Markdown + private JSON loaders
+- Local Markdown + private/example JSON loaders
 
 ## License
 

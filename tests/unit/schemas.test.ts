@@ -44,6 +44,12 @@ describe("schemas", () => {
         ],
       }),
     ).toThrow();
+    expect(() =>
+      provideApplicantInfoInputSchema.parse({
+        ...valid,
+        links: ["javascript:alert(1)"],
+      }),
+    ).toThrow();
   });
 
   it("enforces CV length bounds", () => {

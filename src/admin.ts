@@ -71,13 +71,53 @@ function buildStatusCounts(apps: AdminApplication[], statuses: ApplicationReview
   return counts;
 }
 
-export async function renderApplicationsAdmin(): Promise<string> {
+export async function renderApplicationsCsv(): Promise<string> {
+  const apps = await getAdminApplicationsPayload();
+  const headers = [
+    "receipt_id",
+    "submitted_at",
+    "status",
+    "role_title",
+    "full_name",
+    "email",
+    "summary",
+    "links",
+    "notes",
+    "consented_at",
+    "privacy_policy_url",
+    "retention_days",
+  ];
+  const escape = (v: string) => `"${v.replaceAll('"', '""')}"`;
+  const rows = apps.map((app) =>
+    [
+      app.receipt_id,
+      app.submitted_at,
+      app.status,
+      app.role_title,
+      app.full_name,
+      app.email,
+      app.summary,
+      app.links.join(" "),
+      app.notes ?? "",
+      app.consented_at ?? "",
+      app.privacy_policy_url ?? "",
+      String(app.retention_days ?? ""),
+    ]
+      .map((cell) => escape(String(cell)))
+      .join(","),
+  );
+  return `${headers.join(",")}\n${rows.join("\n")}\n`;
+}
+
+export async function renderApplicationsAdmin(
+  opts: { demo?: boolean } = {},
+): Promise<string> {
   const company = loadCompanyConfig();
   const applications = await getAdminApplicationsPayload();
   const filePath = applicationsStoreLabel();
-  const statuses = applicationStatuses();
+  const statuses = applicationStatuses().filter((s) => s !== "archived");
   const roleOptions = buildRoleOptions(applications);
-  const counts = buildStatusCounts(applications, statuses);
+  const counts = buildStatusCounts(applications, applicationStatuses());
 
   const roleFilterOptions = roleOptions
     .map((r) => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`)
@@ -590,7 +630,13 @@ export async function renderApplicationsAdmin(): Promise<string> {
           <span class="poll-dot" id="poll-dot" title="Live updates"></span>
           <span id="poll-label">Live · 15s</span>
           <button type="button" id="store-info" title="${escapeHtml(filePath)}">storage path</button>
+          <a class="ghost-btn" href="/admin/applications.csv">export CSV</a>
         </p>
+        ${
+          opts.demo
+            ? `<p class="meta" style="color:#B45309">Demo data — not for real applicants. Set ADMIN_TOKEN and unset DEMO_MODE for production.</p>`
+            : ""
+        }
       </div>
       <div class="hint">j/k next · 1–5 status · Esc close</div>
     </header>
@@ -624,9 +670,33 @@ export async function renderApplicationsAdmin(): Promise<string> {
   <div class="overlay" id="overlay"></div>
   <script id="app-data" type="application/json">${appDataJson}</script>
   <script>
-    const statuses = ['new','reviewing','interview','rejected','hired'];
+    const statuses = ['new','reviewing','interview','rejected','hired','archived'];
     const statusRank = Object.fromEntries(statuses.map((s, i) => [s, i]));
+    const mailtoTemplates = {
+      new: { subject: 'Thanks for applying', body: 'Thanks for applying. We received your application and will review it soon.' },
+      reviewing: { subject: 'Your application is under review', body: 'Quick update: your application is under review. We will follow up with next steps.' },
+      interview: { subject: 'Interview invitation', body: 'We would like to invite you to an interview. Please share a few times that work this week.' },
+      rejected: { subject: 'Update on your application', body: 'Thank you for your interest. We will not be moving forward at this time, and we wish you the best.' },
+      hired: { subject: 'Offer next steps', body: 'Congratulations — we would like to move forward. I will send offer details shortly.' },
+      archived: { subject: 'Regarding your application', body: 'Following up regarding your application.' },
+    };
     let apps = JSON.parse(document.getElementById('app-data')?.textContent || '[]');
+
+    (function captureAdminToken() {
+      const url = new URL(window.location.href);
+      const fromQuery = url.searchParams.get('admin_token');
+      if (fromQuery) {
+        sessionStorage.setItem('hire_admin_token', fromQuery);
+        url.searchParams.delete('admin_token');
+        window.history.replaceState({}, '', url);
+      }
+    })();
+    function adminHeaders(extra) {
+      const headers = Object.assign({ 'content-type': 'application/x-www-form-urlencoded' }, extra || {});
+      const token = sessionStorage.getItem('hire_admin_token');
+      if (token) headers['x-admin-token'] = token;
+      return headers;
+    }
 
     const listEl = document.getElementById('app-list');
     const search = document.getElementById('search');
@@ -702,7 +772,7 @@ export async function renderApplicationsAdmin(): Promise<string> {
     function isMobile() { return mobileMedia.matches; }
 
     function updatePillCounts() {
-      const c = { all: apps.length, new:0, reviewing:0, interview:0, rejected:0, hired:0 };
+      const c = { all: apps.length, new:0, reviewing:0, interview:0, rejected:0, hired:0, archived:0 };
       for (const a of apps) c[a.status] = (c[a.status] || 0) + 1;
       document.querySelectorAll('[data-pill-count]').forEach((el) => {
         const k = el.getAttribute('data-pill-count') || 'all';
@@ -778,7 +848,7 @@ export async function renderApplicationsAdmin(): Promise<string> {
       const body = new URLSearchParams({ receipt_id: receiptId, status });
       const res = await fetch('/admin/applications/status.json', {
         method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        headers: adminHeaders(),
         body: body.toString(),
       });
       if (!res.ok) throw new Error((await res.text()) || 'Failed to save status');
@@ -799,7 +869,7 @@ export async function renderApplicationsAdmin(): Promise<string> {
       const body = new URLSearchParams({ receipt_id: receiptId, notes });
       const res = await fetch('/admin/applications/notes.json', {
         method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        headers: adminHeaders(),
         body: body.toString(),
       });
       if (!res.ok) throw new Error((await res.text()) || 'Failed to save notes');
@@ -880,9 +950,10 @@ export async function renderApplicationsAdmin(): Promise<string> {
             <button class="close-btn" id="close-panel" type="button">Close</button>
           </div>
           <div class="actions">
-            <a class="action-btn" href="mailto:\${escapeHtmlClient(app.email)}?subject=\${encodeURIComponent('Re: ' + app.role_title + ' application')}">Email</a>
+            <a class="action-btn" id="mailto-link" href="#">Email</a>
             <button class="action-btn" type="button" data-copy-email="\${escapeHtmlClient(app.email)}">Copy email</button>
             <button class="action-btn" type="button" id="copy-slack">Copy for Slack</button>
+            <button class="action-btn" type="button" id="delete-app">Delete</button>
           </div>
           <div class="status-quick">
             \${statusButtons}
@@ -897,6 +968,8 @@ export async function renderApplicationsAdmin(): Promise<string> {
               <div><span class="k">Submitted</span><span>\${escapeHtmlClient(formatTime(app.submitted_at))} · \${escapeHtmlClient(relativeTime(app.submitted_at))}</span></div>
               <div><span class="k">Status</span><span>\${badge(app.status)}</span></div>
               <div><span class="k">Updated</span><span>\${escapeHtmlClient(formatTime(app.status_updated_at))}</span></div>
+              <div><span class="k">Consent</span><span>\${escapeHtmlClient(app.consented_at || 'legacy / not recorded')}</span></div>
+              <div><span class="k">Privacy</span><span>\${escapeHtmlClient(app.privacy_policy_url || '—')} · \${escapeHtmlClient(String(app.retention_days || '—'))}d</span></div>
             </div>
           </section>
 
@@ -970,6 +1043,29 @@ export async function renderApplicationsAdmin(): Promise<string> {
         btn.textContent = 'Copied';
         setTimeout(() => (btn.textContent = 'Copy for Slack'), 1200);
       });
+      const mail = panel.querySelector('#mailto-link');
+      if (mail) {
+        const tpl = mailtoTemplates[app.status] || mailtoTemplates.new;
+        const subject = encodeURIComponent(tpl.subject + ' — ' + app.role_title);
+        const body = encodeURIComponent(tpl.body + '\\n\\nReceipt: ' + app.receipt_id);
+        mail.setAttribute('href', 'mailto:' + app.email + '?subject=' + subject + '&body=' + body);
+      }
+      panel.querySelector('#delete-app')?.addEventListener('click', async () => {
+        if (!confirm('Permanently delete this application?')) return;
+        const body = new URLSearchParams({ receipt_id: app.receipt_id });
+        const res = await fetch('/admin/applications/delete.json', {
+          method: 'POST',
+          headers: adminHeaders(),
+          body: body.toString(),
+        });
+        if (!res.ok) {
+          alert((await res.text()) || 'Delete failed');
+          return;
+        }
+        apps = apps.filter((a) => a.receipt_id !== app.receipt_id);
+        updatePillCounts();
+        applyFiltersAndSelection();
+      });
       panel.querySelectorAll('[data-status-select]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const next = btn.getAttribute('data-status-select');
@@ -1039,7 +1135,10 @@ export async function renderApplicationsAdmin(): Promise<string> {
     async function pollApps() {
       if (pollDot) pollDot.classList.add('busy');
       try {
-        const res = await fetch('/admin/applications.json', { cache: 'no-store' });
+        const pollHeaders = {};
+        const token = sessionStorage.getItem('hire_admin_token');
+        if (token) pollHeaders['x-admin-token'] = token;
+        const res = await fetch('/admin/applications.json', { cache: 'no-store', headers: pollHeaders });
         if (!res.ok) return;
         const next = await res.json();
         if (!Array.isArray(next)) return;

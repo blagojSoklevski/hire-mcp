@@ -29,7 +29,7 @@ export const provideApplicantInfoInputSchema = z.object({
   full_name: z.string().min(1).max(120),
   email: z.email().max(254),
   links: z
-    .array(z.url())
+    .array(z.url().refine((u) => /^https?:\/\//i.test(u), "Only http(s) links are allowed"))
     .max(5)
     .default([])
     .describe("GitHub, LinkedIn, portfolio, or personal site URLs (optional but recommended)"),

@@ -38,4 +38,18 @@ describe("memory kv store", () => {
     await expect(kv.getJson("hire:again")).resolves.toBeNull();
     await expect(kv.getJson("other:keep")).resolves.toEqual({ n: 3 });
   });
+
+  it("supports setNx, listPush/listRange, and incr", async () => {
+    const kv = getKvStore();
+    await expect(kv.setNx("hire:nx", { a: 1 })).resolves.toBe(true);
+    await expect(kv.setNx("hire:nx", { a: 2 })).resolves.toBe(false);
+    await expect(kv.getJson("hire:nx")).resolves.toEqual({ a: 1 });
+
+    await kv.listPush("hire:list", "one");
+    await kv.listPush("hire:list", "two");
+    await expect(kv.listRange("hire:list")).resolves.toEqual(["one", "two"]);
+
+    await expect(kv.incr("hire:counter", 60)).resolves.toBe(1);
+    await expect(kv.incr("hire:counter", 60)).resolves.toBe(2);
+  });
 });

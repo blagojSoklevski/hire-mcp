@@ -12,7 +12,7 @@ Companies still make candidates fill forms while their AI assistants sit idle.
 - Roles + screening stay in Markdown/JSON you control; apps land in Slack or an admin inbox
 
 Repo: https://github.com/blagojSoklevski/hire-mcp
-Demo: <!-- add live URL after deploy -->
+Demo: https://hire-mcp.vercel.app
 
 Building more tools like this. Open to roles where I get to ship agent infrastructure end-to-end.
 

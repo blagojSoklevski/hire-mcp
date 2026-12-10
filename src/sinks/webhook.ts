@@ -1,5 +1,8 @@
+import { createHmac } from "node:crypto";
 import { formatDelimitedFields } from "../middleware/injection.js";
 import type { ApplicationSink } from "./types.js";
+
+const MAX_TEXT = 3500;
 
 export const webhookSink: ApplicationSink = {
   name: "webhook",
@@ -27,7 +30,9 @@ export const webhookSink: ApplicationSink = {
         answers,
         challenge_response: ctx.application.challenge_response,
       }),
-    ].join("\n");
+    ]
+      .join("\n")
+      .slice(0, MAX_TEXT);
 
     // Slack incoming webhooks accept { text }; Discord often wants { content }.
     const payload =
@@ -35,10 +40,19 @@ export const webhookSink: ApplicationSink = {
         ? { content: text.slice(0, 1900) }
         : { text };
 
+    const body = JSON.stringify(payload);
+    const headers: Record<string, string> = { "content-type": "application/json" };
+    const secret = process.env.WEBHOOK_SECRET?.trim();
+    if (secret) {
+      const sig = createHmac("sha256", secret).update(body).digest("hex");
+      headers["X-Hire-MCP-Signature"] = `sha256=${sig}`;
+    }
+
     const res = await fetch(url, {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
+      headers,
+      body,
+      signal: AbortSignal.timeout(8_000),
     });
 
     if (!res.ok) {

@@ -50,7 +50,30 @@ export const ROOT_DIR = resolveRoot();
 export const CONFIG_DIR = path.join(ROOT_DIR, "config");
 export const CULTURE_DIR = path.join(CONFIG_DIR, "culture");
 export const JOBS_DIR = path.join(ROOT_DIR, "jobs");
-export const PRIVATE_QUESTIONS_DIR = existsSync(path.join(ROOT_DIR, "screening", "questions"))
-  ? path.join(ROOT_DIR, "screening", "questions")
-  : path.join(ROOT_DIR, "private", "questions");
+
+function resolveQuestionsDir(): string {
+  const bundledScreening = path.join(ROOT_DIR, "screening", "questions");
+  if (existsSync(bundledScreening)) return bundledScreening;
+
+  const privateDir = path.join(ROOT_DIR, "private", "questions");
+  if (existsSync(privateDir)) return privateDir;
+
+  const examplesDir = path.join(ROOT_DIR, "examples", "questions");
+  if (existsSync(examplesDir)) return examplesDir;
+
+  // Repo root when ROOT_DIR is bundled/: walk up for examples/
+  const repoExamples = path.join(ROOT_DIR, "..", "..", "examples", "questions");
+  if (existsSync(repoExamples)) return repoExamples;
+
+  return privateDir;
+}
+
+export const PRIVATE_QUESTIONS_DIR = resolveQuestionsDir();
+export const EXAMPLES_QUESTIONS_DIR = path.join(
+  existsSync(path.join(ROOT_DIR, "examples", "questions"))
+    ? ROOT_DIR
+    : path.join(ROOT_DIR, "..", ".."),
+  "examples",
+  "questions",
+);
 export const COMPANY_CONFIG_PATH = path.join(CONFIG_DIR, "company.json");
